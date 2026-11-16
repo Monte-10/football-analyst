@@ -1,0 +1,31 @@
+[project]
+name = "football-analyst"
+version = "0.1.0"
+description = "Agente que responde preguntas de fútbol con datos abiertos de StatsBomb, con SQL de solo lectura, evaluaciones y trazas."
+readme = "README.md"
+authors = [{ name = "Monte-10" }]
+requires-python = ">=3.13"
+dependencies = [
+    "duckdb>=2.0.0",
+    "httpx>=0.28.1",
+    "matplotlib>=3.11.2",
+]
+
+[project.scripts]
+football-analyst = "football_analyst.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.5",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

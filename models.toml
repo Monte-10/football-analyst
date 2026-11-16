@@ -1,0 +1,40 @@
+# Perfiles de modelo. Todos hablan el protocolo "chat completions" compatible con OpenAI,
+# así que cambiar de modelo es cambiar de perfil: football-analyst ask --profile deepseek "..."
+#
+# api_key_env: nombre de la variable de entorno con la clave (nunca la clave aquí).
+# price_*_per_mtok: dólares por millón de tokens, para calcular el coste por pregunta en la
+# fase 3. Rellenar con los precios de la web del proveedor el día que se mida.
+
+default = "local"
+
+[profiles.local-fast]
+base_url = "http://localhost:11434/v1"
+model = "qwen3:8b"
+api_key_env = ""
+price_in_per_mtok = 0.0
+price_out_per_mtok = 0.0
+# Sin razonamiento previo: ~40 % más rápido, pero en la primera prueba cambió la métrica pedida.
+extra_body = { reasoning_effort = "none" }
+
+[profiles.local]
+# Con razonamiento (por defecto en qwen3): más lento, acertó la primera pregunta.
+base_url = "http://localhost:11434/v1"
+model = "qwen3:8b"
+api_key_env = ""
+price_in_per_mtok = 0.0
+price_out_per_mtok = 0.0
+
+[profiles.deepseek]
+base_url = "https://api.deepseek.com/v1"
+model = "deepseek-chat"
+api_key_env = "DEEPSEEK_API_KEY"
+price_in_per_mtok = 0.0
+price_out_per_mtok = 0.0
+
+[profiles.claude-haiku]
+# Endpoint de compatibilidad con OpenAI de Anthropic (por probar en la fase 4).
+base_url = "https://api.anthropic.com/v1"
+model = "claude-haiku-5-5"
+api_key_env = "ANTHROPIC_API_KEY"
+price_in_per_mtok = 0.0
+price_out_per_mtok = 0.0
