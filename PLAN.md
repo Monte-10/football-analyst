@@ -23,19 +23,28 @@ Hecho:
 - [x] Comprobaciones contra hechos conocidos: goleadores (Suárez 40, Cristiano 35, Messi 26) y
       clasificación (Barça 91, Madrid 90, Atleti 88).
 
-Pendiente:
-- [ ] **Forma**: métricas por jornada y media móvil de los últimos 5 partidos (`player_form`):
-      xG + xA por 90 y contribución a goles, comparada con la media de la temporada.
-- [ ] **xA** (asistencias esperadas): xG del tiro que sigue a cada pase clave.
-- [ ] **Química entre jugadores**:
-  - `pass_network`: pases entre cada pareja de compañeros (cuántos, % completados, progresión).
-  - `pair_on_pitch`: para cada pareja del mismo equipo, minutos juntos en el campo (a partir de
-    `player_stints`) y rendimiento del equipo en esos minutos: goles y xG a favor y en contra
-    por 90. Esto responde a *"¿qué pareja de centrales funciona mejor?"*.
-- [ ] Tests de las métricas con valores conocidos.
-- [ ] Opcional: **Understat** para la temporada actual (La Liga 2025/26), que StatsBomb no
-      tiene en abierto. Requiere scraping de su web: revisar antes sus condiciones de uso. Daría
-      forma reciente (xG, xA, minutos), pero no redes de pases.
+- [x] **Reloj real** (tiempo transcurrido): el reloj de StatsBomb vuelve a 45:00 en la 2.ª parte
+      aunque la 1.ª durase hasta el 47:xx, así que no sirve para saber quién estaba en el campo.
+- [x] `goals` con goles en propia puerta; `team_matches` y `team_season` (clasificación, xG a
+      favor y en contra).
+- [x] **xA** (asistencias esperadas): xG del tiro que sigue a cada pase (`key_pass_id`).
+- [x] **Forma** (`player_form`): últimos 5 partidos jugados, xG sin penaltis + xA por 90,
+      comparado con la media de la temporada.
+- [x] **Química**: `pass_pairs` (quién pasa a quién) y `pair_on_pitch` (minutos juntos y goles
+      y xG del equipo a favor y en contra mientras ambos juegan).
+- [x] 10 tests de métricas: el marcador de los 380 partidos cuadra gol a gol, la clasificación
+      (91-90-88 y goles a favor y en contra) es exacta, y se cumplen invariantes (sin
+      multiplicar filas, minutos de pareja ≤ minutos de cada jugador...).
+- [x] El agente responde las preguntas estrella con el dato correcto: *"¿qué pareja de centrales
+      funciona mejor en el Atlético?"* → Godín-Savić (0,42 xG en contra/90, 0 goles en 799 min
+      juntos) y *"¿quién llegó en mejor forma?"* → Suárez (14 goles en sus últimos 5 partidos).
+      Pero omite matices pedidos (minutos juntos, aviso de muestra pequeña, gráfico).
+
+Descartado:
+- **Understat** (xG de la temporada actual): no publica condiciones de uso ni licencia, solo
+  se puede obtener por scraping y desde el 1-3 de noviembre de 2026 todas sus páginas muestran
+  "We will come back soon", sin fecha de vuelta. Reconsiderar solo si vuelve y publica
+  condiciones.
 
 ## Fase 2: agente con herramientas y guardarraíles
 
@@ -86,6 +95,15 @@ Pendiente:
       GitHub) y que no se sube nada de `data/`, `traces/` ni claves.
 
 ---
+
+## Después del plan (ideas, no comprometidas)
+
+- Más competiciones de StatsBomb Open: **Euro 2024** (51 partidos, con datos 360) y **Mundial
+  2022** (64 partidos). Sirven para preguntas de torneo y para probar que el agente funciona con
+  datos que no ha visto; no para forma o parejas (pocos partidos por equipo). Requiere que la
+  ingesta acepte varias competiciones a la vez.
+- StatsBomb Open no tiene ninguna liga masculina completa reciente (lo más nuevo: torneos de
+  2024, la Bundesliga 2023/24 solo con los partidos del Leverkusen).
 
 ## Primeros resultados
 

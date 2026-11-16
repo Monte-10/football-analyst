@@ -2,8 +2,12 @@
 -- Los JSON crudos se leen con read_json; las columnas anidadas se guardan como JSON y se
 -- aplanan aquí. Los marcadores {..._glob} los rellena football_analyst/ingest/statsbomb.py.
 -- Los COMMENT ON se usan para describir el esquema al agente: escríbelos pensando en él.
+--
+-- Orden: crudos (temporales) -> reloj real -> tablas base -> capa de métricas.
+-- Regla de la capa de métricas: agregar cada fuente POR SEPARADO y unir después, nunca unir
+-- tablas de detalle entre sí antes de agregar (si no, las filas se multiplican: fan-out).
 
--- ---------------------------------------------------------------- partidos
+-- =============================================================== crudos
 CREATE OR REPLACE TABLE matches AS
 SELECT
     match_id,
@@ -21,7 +25,6 @@ FROM read_json('{matches_glob}', format = 'array', columns = {
     'competition': 'JSON', 'season': 'JSON'
 });
 
--- ---------------------------------------------------------------- eventos crudos (temporal)
 CREATE OR REPLACE TEMP TABLE events_raw AS
 SELECT
     regexp_extract(filename, '(\d+)\.json$', 1)::INTEGER AS match_id,
@@ -34,7 +37,6 @@ FROM read_json('{events_glob}', format = 'array', filename = true, columns = {
 })
 WHERE regexp_extract(filename, '(\d+)\.json$', 1)::INTEGER IN (SELECT match_id FROM matches);
 
--- ---------------------------------------------------------------- alineaciones crudas (temporal)
 CREATE OR REPLACE TEMP TABLE lineup_players AS
 WITH teams AS (
     SELECT
@@ -49,22 +51,48 @@ SELECT match_id, team_name, p
 FROM teams
 WHERE match_id IN (SELECT match_id FROM matches);
 
--- ---------------------------------------------------------------- jugadores
+-- =============================================================== reloj real
+-- El reloj de StatsBomb vuelve a 45:00 al empezar la 2.ª parte aunque la 1.ª haya durado
+-- hasta el 47:xx (descuento): un tiro en el 46:00 de la 1.ª y un cambio en el 46:00 de la 2.ª
+-- tendrían la misma hora. Para ordenar y medir solapes usamos el TIEMPO TRANSCURRIDO:
+--   t = minuto dentro de la parte + duración real de las partes anteriores.
+CREATE OR REPLACE TEMP TABLE match_periods AS
+WITH d AS (
+    SELECT
+        match_id, period,
+        CASE period WHEN 1 THEN 0 WHEN 2 THEN 45 WHEN 3 THEN 90 WHEN 4 THEN 105 END AS clock_start,
+        max(minute + second / 60.0) AS clock_end
+    FROM events_raw
+    WHERE period <= 4
+    GROUP BY ALL
+)
+SELECT
+    match_id, period, clock_start,
+    clock_end - clock_start AS duration,
+    coalesce(sum(clock_end - clock_start) OVER (
+        PARTITION BY match_id ORDER BY period
+        ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS offset_min
+FROM d;
+
+CREATE OR REPLACE TEMP TABLE match_length AS
+SELECT match_id, sum(duration) AS total_min FROM match_periods GROUP BY 1;
+
+CREATE OR REPLACE TEMP TABLE ev AS
+SELECT
+    e.*,
+    round(e.minute + e.second / 60.0 - p.clock_start + p.offset_min, 3) AS t
+FROM events_raw e
+LEFT JOIN match_periods p USING (match_id, period);
+
+-- =============================================================== tablas base
 CREATE OR REPLACE TABLE players AS
 SELECT
-    (p ->> 'player_id')::INTEGER                               AS player_id,
+    (p ->> 'player_id')::INTEGER                                      AS player_id,
     any_value(coalesce(p ->> 'player_nickname', p ->> 'player_name')) AS player_name,
-    any_value(p ->> 'player_name')                             AS full_name,
-    any_value(p -> 'country' ->> 'name')                       AS country
+    any_value(p ->> 'player_name')                                    AS full_name,
+    any_value(p -> 'country' ->> 'name')                              AS country
 FROM lineup_players
 GROUP BY 1;
-
--- ---------------------------------------------------------------- tramos en el campo
--- Cada fila es un tramo continuo de un jugador en una posición. El reloj de StatsBomb es
--- continuo (la 2.ª parte empieza en el minuto 45). Si 'to' es NULL, siguió hasta el final.
-CREATE OR REPLACE TEMP TABLE match_end AS
-SELECT match_id, max(minute + second / 60.0) AS end_minute
-FROM events_raw WHERE period <= 4 GROUP BY 1;
 
 CREATE OR REPLACE TABLE player_stints AS
 WITH pos AS (
@@ -80,32 +108,37 @@ parsed AS (
         match_id, team, player_id,
         pos ->> 'position'                             AS position,
         pos ->> 'start_reason'                         AS start_reason,
-        split_part(pos ->> 'from', ':', 1)::DOUBLE + split_part(pos ->> 'from', ':', 2)::DOUBLE / 60
-                                                       AS from_minute,
+        pos ->> 'end_reason'                           AS end_reason,
+        (pos ->> 'from_period')::INTEGER               AS from_period,
+        (pos ->> 'to_period')::INTEGER                 AS to_period,
+        split_part(pos ->> 'from', ':', 1)::DOUBLE
+            + split_part(pos ->> 'from', ':', 2)::DOUBLE / 60 AS from_clock,
         CASE WHEN pos ->> 'to' IS NULL THEN NULL ELSE
-            split_part(pos ->> 'to', ':', 1)::DOUBLE + split_part(pos ->> 'to', ':', 2)::DOUBLE / 60
-        END                                            AS to_minute_raw
+            split_part(pos ->> 'to', ':', 1)::DOUBLE
+                + split_part(pos ->> 'to', ':', 2)::DOUBLE / 60
+        END                                            AS to_clock
     FROM pos
 )
 SELECT
-    p.match_id, p.team, p.player_id, p.position, p.start_reason,
-    round(p.from_minute, 2)                            AS from_minute,
-    round(coalesce(p.to_minute_raw, e.end_minute), 2)  AS to_minute
-FROM parsed p JOIN match_end e USING (match_id);
+    s.match_id, s.team, s.player_id, s.position, s.start_reason, s.end_reason,
+    round(s.from_clock - pf.clock_start + pf.offset_min, 3)                     AS from_minute,
+    round(coalesce(s.to_clock - pt.clock_start + pt.offset_min, ml.total_min), 3) AS to_minute
+FROM parsed s
+JOIN match_periods pf ON pf.match_id = s.match_id AND pf.period = s.from_period
+LEFT JOIN match_periods pt ON pt.match_id = s.match_id AND pt.period = s.to_period
+JOIN match_length ml ON ml.match_id = s.match_id;
 
--- ---------------------------------------------------------------- apariciones (1 fila por jugador y partido)
 CREATE OR REPLACE TABLE player_appearances AS
 SELECT
     match_id,
     team,
     player_id,
-    bool_or(start_reason = 'Starting XI')              AS started,
-    arg_min(position, from_minute)                     AS position,
+    bool_or(start_reason = 'Starting XI')               AS started,
+    arg_min(position, from_minute)                      AS position,
     round(sum(greatest(to_minute - from_minute, 0)), 1) AS minutes
 FROM player_stints
 GROUP BY ALL;
 
--- ---------------------------------------------------------------- eventos (aplanados)
 CREATE OR REPLACE TABLE events AS
 SELECT
     match_id,
@@ -114,6 +147,7 @@ SELECT
     period,
     minute,
     second,
+    t,
     type ->> 'name'                    AS event_type,
     team ->> 'name'                    AS team,
     (player ->> 'id')::INTEGER         AS player_id,
@@ -122,15 +156,15 @@ SELECT
     (location ->> 0)::DOUBLE           AS x,
     (location ->> 1)::DOUBLE           AS y,
     coalesce(under_pressure, false)    AS under_pressure
-FROM events_raw;
+FROM ev;
 
--- ---------------------------------------------------------------- tiros
 CREATE OR REPLACE TABLE shots AS
 SELECT
     match_id,
     id                                       AS event_id,
     period,
     minute,
+    t,
     team ->> 'name'                          AS team,
     (player ->> 'id')::INTEGER               AS player_id,
     (shot ->> 'statsbomb_xg')::DOUBLE        AS xg,
@@ -138,103 +172,299 @@ SELECT
     (shot -> 'outcome' ->> 'name') = 'Goal'  AS is_goal,
     shot -> 'type' ->> 'name'                AS shot_type,
     shot -> 'body_part' ->> 'name'           AS body_part,
+    shot ->> 'key_pass_id'                   AS key_pass_id,
     play_pattern ->> 'name'                  AS play_pattern,
     (location ->> 0)::DOUBLE                 AS x,
     (location ->> 1)::DOUBLE                 AS y
-FROM events_raw
+FROM ev
 WHERE (type ->> 'name') = 'Shot';
 
--- ---------------------------------------------------------------- pases
+-- xa: xG del tiro que generó el pase (0 si el pase no acabó en tiro).
 CREATE OR REPLACE TABLE passes AS
 SELECT
-    match_id,
-    id                                        AS event_id,
-    period,
-    minute,
-    team ->> 'name'                           AS team,
-    (player ->> 'id')::INTEGER                AS player_id,
-    (pass -> 'recipient' ->> 'id')::INTEGER   AS recipient_id,
-    (pass -> 'outcome' ->> 'name') IS NULL    AS completed,
-    pass -> 'type' ->> 'name'                 AS pass_type,
-    coalesce((pass ->> 'shot_assist')::BOOLEAN, false)
-        OR coalesce((pass ->> 'goal_assist')::BOOLEAN, false) AS key_pass,
-    coalesce((pass ->> 'goal_assist')::BOOLEAN, false)        AS goal_assist,
-    (location ->> 0)::DOUBLE                  AS x,
-    (location ->> 1)::DOUBLE                  AS y,
-    (pass -> 'end_location' ->> 0)::DOUBLE    AS end_x,
-    (pass -> 'end_location' ->> 1)::DOUBLE    AS end_y
-FROM events_raw
-WHERE (type ->> 'name') = 'Pass';
+    e.match_id,
+    e.id                                        AS event_id,
+    e.period,
+    e.minute,
+    e.t,
+    e.team ->> 'name'                           AS team,
+    (e.player ->> 'id')::INTEGER                AS player_id,
+    (e.pass -> 'recipient' ->> 'id')::INTEGER   AS recipient_id,
+    (e.pass -> 'outcome' ->> 'name') IS NULL    AS completed,
+    e.pass -> 'type' ->> 'name'                 AS pass_type,
+    s.event_id IS NOT NULL                      AS key_pass,
+    coalesce(s.is_goal, false)                  AS goal_assist,
+    coalesce(s.xg, 0)                           AS xa,
+    (e.location ->> 0)::DOUBLE                  AS x,
+    (e.location ->> 1)::DOUBLE                  AS y,
+    (e.pass -> 'end_location' ->> 0)::DOUBLE    AS end_x,
+    (e.pass -> 'end_location' ->> 1)::DOUBLE    AS end_y
+FROM ev e
+LEFT JOIN shots s ON s.key_pass_id = e.id
+WHERE (e.type ->> 'name') = 'Pass';
 
--- ---------------------------------------------------------------- capa de métricas: temporada por jugador
--- Cada bloque se agrega POR SEPARADO y luego se une por (player_id, team). Si se uniesen
--- tiros con apariciones fila a fila, los minutos se contarían una vez por tiro (fan-out).
-CREATE OR REPLACE TABLE player_season AS
-WITH mins AS (
-    SELECT player_id, team,
-           count(*)                         AS matches_played,
-           count(*) FILTER (started)        AS starts,
-           sum(minutes)                     AS minutes,
-           mode(position)                   AS main_position
-    FROM player_appearances GROUP BY ALL
+-- Goles en propia puerta: StatsBomb crea un evento 'Own Goal For' en el equipo beneficiado.
+CREATE OR REPLACE TABLE goals AS
+SELECT match_id, team, player_id, t, minute, false AS own_goal, shot_type = 'Penalty' AS penalty
+FROM shots WHERE is_goal
+UNION ALL
+SELECT match_id, team ->> 'name', NULL, t, minute, true, false
+FROM ev WHERE (type ->> 'name') = 'Own Goal For';
+
+-- =============================================================== capa de métricas: equipos
+CREATE OR REPLACE TABLE team_matches AS
+WITH sides AS (
+    SELECT match_id, match_date, matchweek, home_team AS team, away_team AS opponent, true AS home
+    FROM matches
+    UNION ALL
+    SELECT match_id, match_date, matchweek, away_team, home_team, false FROM matches
 ),
-sh AS (
-    SELECT player_id, team,
+g AS (SELECT match_id, team, count(*) AS n FROM goals GROUP BY ALL),
+x AS (SELECT match_id, team, sum(xg) AS xg, count(*) AS shots FROM shots GROUP BY ALL)
+SELECT
+    s.match_id, s.match_date, s.matchweek, s.team, s.opponent, s.home,
+    coalesce(gf.n, 0)                      AS goals_for,
+    coalesce(ga.n, 0)                      AS goals_against,
+    round(coalesce(xf.xg, 0), 2)           AS xg_for,
+    round(coalesce(xa.xg, 0), 2)           AS xg_against,
+    coalesce(xf.shots, 0)                  AS shots_for,
+    coalesce(xa.shots, 0)                  AS shots_against,
+    CASE WHEN coalesce(gf.n, 0) > coalesce(ga.n, 0) THEN 'W'
+         WHEN coalesce(gf.n, 0) = coalesce(ga.n, 0) THEN 'D' ELSE 'L' END AS result,
+    CASE WHEN coalesce(gf.n, 0) > coalesce(ga.n, 0) THEN 3
+         WHEN coalesce(gf.n, 0) = coalesce(ga.n, 0) THEN 1 ELSE 0 END    AS points
+FROM sides s
+LEFT JOIN g gf ON gf.match_id = s.match_id AND gf.team = s.team
+LEFT JOIN g ga ON ga.match_id = s.match_id AND ga.team = s.opponent
+LEFT JOIN x xf ON xf.match_id = s.match_id AND xf.team = s.team
+LEFT JOIN x xa ON xa.match_id = s.match_id AND xa.team = s.opponent;
+
+CREATE OR REPLACE TABLE team_season AS
+SELECT
+    team,
+    count(*)                                   AS matches,
+    sum(points)                                AS points,
+    count(*) FILTER (result = 'W')             AS wins,
+    count(*) FILTER (result = 'D')             AS draws,
+    count(*) FILTER (result = 'L')             AS losses,
+    sum(goals_for)                             AS goals_for,
+    sum(goals_against)                         AS goals_against,
+    sum(goals_for) - sum(goals_against)        AS goal_difference,
+    round(sum(xg_for), 1)                      AS xg_for,
+    round(sum(xg_against), 1)                  AS xg_against,
+    round(sum(xg_for) / count(*), 2)           AS xg_for_per_match,
+    round(sum(xg_against) / count(*), 2)       AS xg_against_per_match,
+    rank() OVER (ORDER BY sum(points) DESC,
+                 sum(goals_for) - sum(goals_against) DESC) AS position
+FROM team_matches
+GROUP BY team;
+
+-- =============================================================== capa de métricas: jugadores
+CREATE OR REPLACE TABLE player_match AS
+WITH sh AS (
+    SELECT match_id, player_id,
            count(*)                                              AS shots,
            count(*) FILTER (is_goal)                             AS goals,
            count(*) FILTER (is_goal AND shot_type <> 'Penalty')  AS non_penalty_goals,
            sum(xg)                                               AS xg,
-           sum(xg) FILTER (shot_type <> 'Penalty')               AS non_penalty_xg
+           coalesce(sum(xg) FILTER (shot_type <> 'Penalty'), 0)  AS non_penalty_xg
     FROM shots GROUP BY ALL
 ),
 pa AS (
-    SELECT player_id, team,
+    SELECT match_id, player_id,
            count(*)                         AS passes,
            count(*) FILTER (completed)      AS passes_completed,
            count(*) FILTER (key_pass)       AS key_passes,
-           count(*) FILTER (goal_assist)    AS assists
+           count(*) FILTER (goal_assist)    AS assists,
+           sum(xa)                          AS xa
     FROM passes GROUP BY ALL
 )
 SELECT
-    m.player_id, p.player_name, m.team, m.main_position,
-    m.matches_played, m.starts, round(m.minutes) AS minutes,
-    coalesce(sh.goals, 0)                               AS goals,
-    coalesce(sh.non_penalty_goals, 0)                   AS non_penalty_goals,
-    coalesce(pa.assists, 0)                             AS assists,
-    coalesce(sh.shots, 0)                               AS shots,
-    round(coalesce(sh.xg, 0), 2)                        AS xg,
-    round(coalesce(sh.non_penalty_xg, 0), 2)            AS non_penalty_xg,
-    coalesce(pa.key_passes, 0)                          AS key_passes,
-    coalesce(pa.passes, 0)                              AS passes,
-    round(100.0 * pa.passes_completed / nullif(pa.passes, 0), 1) AS pass_completion_pct,
-    round(90.0 * coalesce(sh.goals, 0) / nullif(m.minutes, 0), 3)             AS goals_per90,
-    round(90.0 * coalesce(sh.xg, 0) / nullif(m.minutes, 0), 3)                AS xg_per90,
-    round(90.0 * coalesce(sh.non_penalty_xg, 0) / nullif(m.minutes, 0), 3)    AS non_penalty_xg_per90,
-    round(90.0 * (coalesce(sh.goals, 0) + coalesce(pa.assists, 0)) / nullif(m.minutes, 0), 3)
-                                                        AS goal_contributions_per90,
-    round(90.0 * coalesce(pa.key_passes, 0) / nullif(m.minutes, 0), 3)        AS key_passes_per90
-FROM mins m
+    a.match_id, m.match_date, m.matchweek, a.team, a.player_id, p.player_name,
+    a.started, a.position, a.minutes,
+    coalesce(sh.goals, 0)                   AS goals,
+    coalesce(sh.non_penalty_goals, 0)       AS non_penalty_goals,
+    coalesce(pa.assists, 0)                 AS assists,
+    coalesce(sh.shots, 0)                   AS shots,
+    round(coalesce(sh.xg, 0), 3)            AS xg,
+    round(coalesce(sh.non_penalty_xg, 0), 3) AS non_penalty_xg,
+    round(coalesce(pa.xa, 0), 3)            AS xa,
+    coalesce(pa.key_passes, 0)              AS key_passes,
+    coalesce(pa.passes, 0)                  AS passes,
+    coalesce(pa.passes_completed, 0)        AS passes_completed
+FROM player_appearances a
+JOIN matches m USING (match_id)
 JOIN players p USING (player_id)
-LEFT JOIN sh USING (player_id, team)
-LEFT JOIN pa USING (player_id, team);
+LEFT JOIN sh USING (match_id, player_id)
+LEFT JOIN pa USING (match_id, player_id);
 
-COMMENT ON TABLE player_season IS 'MÉTRICAS YA CALCULADAS: una fila por jugador y equipo en la temporada (totales y por 90 minutos). Úsala primero para rankings y comparaciones de jugadores.';
-COMMENT ON COLUMN player_season.minutes IS 'Minutos jugados en la temporada. Filtra p. ej. minutes >= 900 en rankings por 90.';
-COMMENT ON COLUMN player_season.xg_per90 IS 'Goles esperados (xG) por 90 minutos, penaltis incluidos.';
-COMMENT ON COLUMN player_season.goal_contributions_per90 IS 'Goles + asistencias por 90 minutos.';
+CREATE OR REPLACE TABLE player_season AS
+SELECT
+    player_id, any_value(player_name) AS player_name, team,
+    mode(position)                                       AS main_position,
+    count(*)                                             AS matches_played,
+    count(*) FILTER (started)                            AS starts,
+    round(sum(minutes))                                  AS minutes,
+    sum(goals)                                           AS goals,
+    sum(non_penalty_goals)                               AS non_penalty_goals,
+    sum(assists)                                         AS assists,
+    sum(shots)                                           AS shots,
+    round(sum(xg), 2)                                    AS xg,
+    round(sum(non_penalty_xg), 2)                        AS non_penalty_xg,
+    round(sum(xa), 2)                                    AS xa,
+    sum(key_passes)                                      AS key_passes,
+    sum(passes)                                          AS passes,
+    round(100.0 * sum(passes_completed) / nullif(sum(passes), 0), 1) AS pass_completion_pct,
+    round(90.0 * sum(goals) / nullif(sum(minutes), 0), 3)            AS goals_per90,
+    round(90.0 * sum(xg) / nullif(sum(minutes), 0), 3)               AS xg_per90,
+    round(90.0 * sum(non_penalty_xg) / nullif(sum(minutes), 0), 3)   AS non_penalty_xg_per90,
+    round(90.0 * sum(xa) / nullif(sum(minutes), 0), 3)               AS xa_per90,
+    round(90.0 * sum(non_penalty_xg + xa) / nullif(sum(minutes), 0), 3) AS npxg_plus_xa_per90,
+    round(90.0 * sum(goals + assists) / nullif(sum(minutes), 0), 3) AS goal_contributions_per90,
+    round(90.0 * sum(key_passes) / nullif(sum(minutes), 0), 3)       AS key_passes_per90
+FROM player_match
+GROUP BY player_id, team;
 
--- ---------------------------------------------------------------- descripciones para el agente
-COMMENT ON TABLE matches IS 'Un partido por fila. Resultado final y jornada.';
+-- Forma: ventana de los últimos 5 partidos JUGADOS por el jugador, comparada con su temporada.
+CREATE OR REPLACE TABLE player_form AS
+WITH w AS (
+    SELECT
+        pm.*,
+        count(*)                             OVER win AS last5_matches,
+        sum(minutes)                         OVER win AS last5_minutes,
+        sum(goals)                           OVER win AS last5_goals,
+        sum(assists)                         OVER win AS last5_assists,
+        sum(non_penalty_xg + xa)             OVER win AS last5_npxg_plus_xa,
+        row_number() OVER (PARTITION BY player_id ORDER BY match_date DESC, match_id DESC) = 1
+                                                      AS is_latest
+    FROM player_match pm
+    WINDOW win AS (PARTITION BY player_id ORDER BY match_date, match_id
+                   ROWS BETWEEN 4 PRECEDING AND CURRENT ROW)
+)
+SELECT
+    w.match_id, w.match_date, w.matchweek, w.team, w.player_id, w.player_name, w.minutes,
+    w.last5_matches, round(w.last5_minutes) AS last5_minutes, w.last5_goals, w.last5_assists,
+    round(90.0 * w.last5_npxg_plus_xa / nullif(w.last5_minutes, 0), 3) AS last5_npxg_plus_xa_per90,
+    s.npxg_plus_xa_per90                                                AS season_npxg_plus_xa_per90,
+    round(90.0 * w.last5_npxg_plus_xa / nullif(w.last5_minutes, 0) - s.npxg_plus_xa_per90, 3)
+                                                                        AS form_vs_season,
+    w.is_latest
+FROM w
+JOIN player_season s ON s.player_id = w.player_id AND s.team = w.team;
+
+-- =============================================================== capa de métricas: química
+CREATE OR REPLACE TABLE pass_pairs AS
+SELECT
+    p.team,
+    p.player_id                         AS passer_id,
+    pp.player_name                      AS passer_name,
+    p.recipient_id,
+    pr.player_name                      AS recipient_name,
+    count(*)                            AS passes_completed,
+    count(DISTINCT p.match_id)          AS matches,
+    count(*) FILTER (p.end_x - p.x >= 10) AS progressive_passes,
+    count(*) FILTER (p.key_pass)        AS key_passes
+FROM passes p
+JOIN players pp ON pp.player_id = p.player_id
+JOIN players pr ON pr.player_id = p.recipient_id
+WHERE p.completed AND p.recipient_id IS NOT NULL
+GROUP BY ALL;
+
+-- Para cada pareja de compañeros: tramos en que coinciden en el campo y qué pasó en ellos.
+-- Cada tramo de solape tiene su id y se agrega por separado antes de unir (sin fan-out).
+CREATE OR REPLACE TABLE pair_on_pitch AS
+WITH seg AS (
+    SELECT
+        row_number() OVER ()                               AS seg_id,
+        a.match_id, a.team,
+        a.player_id                                        AS player_a_id,
+        b.player_id                                        AS player_b_id,
+        greatest(a.from_minute, b.from_minute)             AS t0,
+        least(a.to_minute, b.to_minute)                    AS t1
+    FROM player_stints a
+    JOIN player_stints b
+      ON a.match_id = b.match_id AND a.team = b.team AND a.player_id < b.player_id
+    WHERE least(a.to_minute, b.to_minute) > greatest(a.from_minute, b.from_minute)
+),
+sx AS (
+    SELECT s.seg_id,
+           sum(sh.xg) FILTER (sh.team = s.team)  AS xg_for,
+           sum(sh.xg) FILTER (sh.team <> s.team) AS xg_against
+    FROM seg s JOIN shots sh ON sh.match_id = s.match_id AND sh.t >= s.t0 AND sh.t < s.t1
+    GROUP BY 1
+),
+gx AS (
+    SELECT s.seg_id,
+           count(*) FILTER (g.team = s.team)  AS goals_for,
+           count(*) FILTER (g.team <> s.team) AS goals_against
+    FROM seg s JOIN goals g ON g.match_id = s.match_id AND g.t >= s.t0 AND g.t < s.t1
+    GROUP BY 1
+),
+agg AS (
+    SELECT
+        s.team, s.player_a_id, s.player_b_id,
+        count(DISTINCT s.match_id)                  AS matches_together,
+        sum(s.t1 - s.t0)                            AS minutes_together,
+        coalesce(sum(gx.goals_for), 0)              AS goals_for,
+        coalesce(sum(gx.goals_against), 0)          AS goals_against,
+        coalesce(sum(sx.xg_for), 0)                 AS xg_for,
+        coalesce(sum(sx.xg_against), 0)             AS xg_against
+    FROM seg s
+    LEFT JOIN sx USING (seg_id)
+    LEFT JOIN gx USING (seg_id)
+    GROUP BY ALL
+)
+SELECT
+    agg.team,
+    agg.player_a_id, pa.player_name AS player_a_name, sa.main_position AS player_a_position,
+    agg.player_b_id, pb.player_name AS player_b_name, sb.main_position AS player_b_position,
+    agg.matches_together,
+    round(agg.minutes_together)                                         AS minutes_together,
+    agg.goals_for, agg.goals_against,
+    round(agg.xg_for, 2)                                                AS xg_for,
+    round(agg.xg_against, 2)                                            AS xg_against,
+    round(90.0 * agg.goals_for / nullif(agg.minutes_together, 0), 2)     AS goals_for_per90,
+    round(90.0 * agg.goals_against / nullif(agg.minutes_together, 0), 2) AS goals_against_per90,
+    round(90.0 * agg.xg_for / nullif(agg.minutes_together, 0), 2)        AS xg_for_per90,
+    round(90.0 * agg.xg_against / nullif(agg.minutes_together, 0), 2)    AS xg_against_per90,
+    round(90.0 * (agg.xg_for - agg.xg_against) / nullif(agg.minutes_together, 0), 2)
+                                                                        AS xg_diff_per90
+FROM agg
+JOIN players pa ON pa.player_id = agg.player_a_id
+JOIN players pb ON pb.player_id = agg.player_b_id
+LEFT JOIN player_season sa ON sa.player_id = agg.player_a_id AND sa.team = agg.team
+LEFT JOIN player_season sb ON sb.player_id = agg.player_b_id AND sb.team = agg.team;
+
+-- =============================================================== descripciones para el agente
+COMMENT ON TABLE matches IS 'Un partido por fila. Resultado final y jornada (matchweek).';
 COMMENT ON TABLE players IS 'Un jugador por fila. player_name es el nombre corto conocido (p. ej. Lionel Messi); full_name el nombre completo.';
 COMMENT ON TABLE player_appearances IS 'Una fila por jugador y partido jugado: equipo, si fue titular, posición inicial y minutos jugados.';
-COMMENT ON TABLE player_stints IS 'Tramos continuos de un jugador en el campo (from_minute-to_minute, reloj continuo de partido). Sirve para saber cuándo coinciden dos jugadores.';
-COMMENT ON TABLE events IS 'Todos los eventos del partido (pases, tiros, recuperaciones...). x va de 0 a 120 hacia la portería rival; y de 0 a 80.';
-COMMENT ON TABLE shots IS 'Un tiro por fila. xg = goles esperados de StatsBomb (probabilidad de gol del tiro). is_goal indica si fue gol.';
-COMMENT ON TABLE passes IS 'Un pase por fila. completed indica si llegó a un compañero; recipient_id es quien lo recibe; key_pass si terminó en tiro.';
+COMMENT ON TABLE player_stints IS 'Tramos continuos de un jugador en el campo. from_minute/to_minute son tiempo transcurrido real (descuentos incluidos), comparable con la columna t de shots, passes, goals y events.';
+COMMENT ON TABLE events IS 'Todos los eventos del partido (pases, tiros, recuperaciones...). t = minuto transcurrido real. x va de 0 a 120 hacia la portería rival; y de 0 a 80.';
+COMMENT ON TABLE shots IS 'Un tiro por fila. xg = goles esperados de StatsBomb (probabilidad de gol del tiro). is_goal indica si fue gol. No incluye goles en propia puerta (están en goals).';
+COMMENT ON TABLE passes IS 'Un pase por fila. completed indica si llegó a un compañero; recipient_id es quien lo recibe; key_pass si acabó en tiro; xa = xG de ese tiro.';
+COMMENT ON TABLE goals IS 'Todos los goles, incluidos en propia puerta (own_goal; team = equipo que suma el gol).';
+COMMENT ON TABLE team_matches IS 'MÉTRICAS: una fila por equipo y partido: rival, goles y xG a favor y en contra, resultado (W/D/L) y puntos.';
+COMMENT ON TABLE team_season IS 'MÉTRICAS: clasificación final: puntos, posición, goles y xG a favor y en contra.';
+COMMENT ON TABLE player_match IS 'MÉTRICAS: una fila por jugador y partido: minutos, goles, asistencias, xG, xG sin penaltis, xA, pases clave.';
+COMMENT ON TABLE player_season IS 'MÉTRICAS: una fila por jugador y equipo en la temporada (totales y por 90 minutos). Úsala primero para rankings y comparaciones de jugadores.';
+COMMENT ON TABLE player_form IS 'MÉTRICAS DE FORMA: por jugador y partido, ventana de sus últimos 5 partidos jugados. is_latest = su último partido de la temporada. form_vs_season > 0 = mejor que su media.';
+COMMENT ON TABLE pass_pairs IS 'MÉTRICAS DE QUÍMICA: pases completados de passer a recipient (mismo equipo) en la temporada.';
+COMMENT ON TABLE pair_on_pitch IS 'MÉTRICAS DE QUÍMICA: una fila por pareja de compañeros: minutos que coinciden en el campo y goles/xG del equipo a favor y en contra MIENTRAS AMBOS JUEGAN. Para "qué pareja funciona mejor" filtra por posiciones y minutes_together (p. ej. >= 450).';
 COMMENT ON COLUMN player_appearances.minutes IS 'Minutos jugados en ese partido (incluye descuento).';
-COMMENT ON COLUMN shots.shot_type IS 'Open Play, Penalty, Free Kick o Corner.';
 COMMENT ON COLUMN player_appearances.position IS 'Posición StatsBomb al empezar a jugar, p. ej. Center Forward, Left Center Back, Goalkeeper.';
+COMMENT ON COLUMN shots.shot_type IS 'Open Play, Penalty, Free Kick o Corner.';
+COMMENT ON COLUMN player_season.main_position IS 'Posición más habitual. Centrales: Left Center Back, Right Center Back o Center Back.';
+COMMENT ON COLUMN player_season.minutes IS 'Minutos jugados en la temporada. Filtra p. ej. minutes >= 900 en rankings por 90.';
+COMMENT ON COLUMN player_season.xg_per90 IS 'Goles esperados (xG) por 90 minutos, penaltis incluidos.';
+COMMENT ON COLUMN player_season.npxg_plus_xa_per90 IS 'xG sin penaltis + xA por 90: participación esperada en goles.';
+COMMENT ON COLUMN player_season.goal_contributions_per90 IS 'Goles + asistencias por 90 minutos.';
+COMMENT ON COLUMN player_form.last5_npxg_plus_xa_per90 IS 'xG sin penaltis + xA por 90 en sus últimos 5 partidos jugados (hasta este partido incluido).';
+COMMENT ON COLUMN pair_on_pitch.xg_against_per90 IS 'xG concedido por el equipo por 90 minutos con la pareja en el campo. Menos es mejor (clave para defensas).';
+COMMENT ON COLUMN pair_on_pitch.xg_diff_per90 IS 'xG a favor menos xG en contra por 90 con la pareja en el campo. Más es mejor.';
 
+DROP TABLE ev;
 DROP TABLE events_raw;
 DROP TABLE lineup_players;
-DROP TABLE match_end;
+DROP TABLE match_periods;
+DROP TABLE match_length;

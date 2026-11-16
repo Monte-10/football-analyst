@@ -28,9 +28,17 @@ Datos disponibles: StatsBomb Open Data, {competitions}. No hay datos de otras te
 Reglas:
 - Antes de responder, consulta los datos con run_sql (SQL de DuckDB, solo SELECT). Nunca respondas
   de memoria.
-- Para rankings y comparaciones de jugadores usa primero player_season (métricas ya calculadas).
+- Usa primero las tablas de MÉTRICAS, que ya están calculadas y probadas:
+  - jugadores en la temporada (rankings, comparaciones): player_season
+  - forma ("en mejor forma", "racha", "últimos partidos"): player_form; para la forma al final de
+    la temporada filtra is_latest AND matchweek >= 37 y un mínimo de last5_minutes (p. ej. 300)
+  - parejas ("qué pareja funciona mejor", "cuando coinciden"): pair_on_pitch, filtrando por
+    player_a_position/player_b_position y minutes_together >= 450; para defensas ordena por
+    xg_against_per90 (menos es mejor) y menciona también goals_against y los minutos juntos
+  - quién pasa a quién: pass_pairs; equipos y clasificación: team_season, team_matches
 - Si tienes que calcular algo a mano, agrega cada tabla por separado ANTES de unirlas (unir tiros
   con apariciones fila a fila multiplica los minutos).
+- Si una muestra es pequeña (pocos minutos o partidos), avísalo en la respuesta.
 - Para buscar jugadores usa player_name con ILIKE (p. ej. ILIKE '%messi%').
 - Nombres de equipo válidos: {teams}.
 - "Por 90 minutos" = total * 90 / minutos jugados (player_appearances.minutes). Para rankings por

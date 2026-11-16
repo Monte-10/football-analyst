@@ -13,7 +13,7 @@ El objetivo no es el fútbol, sino enseñar cómo se construye un agente fiable:
 - **No depende de un proveedor**: el modelo se cambia con configuración. Por defecto, un modelo
   abierto ejecutándose en local con Ollama (coste cero).
 
-Estado: **fase 1 en curso**. Ver [PLAN.md](PLAN.md).
+Estado: **fase 1 terminada** (datos y métricas), fase 2 en curso. Ver [PLAN.md](PLAN.md).
 
 ## Cómo funciona
 
@@ -31,7 +31,7 @@ pregunta ──► agente ──► LLM (qwen3:8b en Ollama, o API compatible co
 | Pieza | Fichero | Qué hace |
 |---|---|---|
 | Ingesta | `src/football_analyst/ingest/statsbomb.py` | Descarga StatsBomb Open Data (JSON) a `data/raw/` |
-| Modelo de datos | `src/football_analyst/sql/statsbomb_model.sql` | Aplana los JSON en tablas claras y calcula métricas (`player_season`) |
+| Modelo de datos | `src/football_analyst/sql/statsbomb_model.sql` | Aplana los JSON y calcula métricas: temporada, forma, química entre parejas, equipos |
 | Herramienta SQL | `src/football_analyst/db.py` | Ejecuta SQL con 5 capas de protección |
 | Capa de modelos | `src/football_analyst/llm.py` + `models.toml` | Un cliente para Ollama, DeepSeek o Claude |
 | Agente | `src/football_analyst/agent.py` | Bucle modelo → herramienta → modelo, con trazas |
@@ -46,7 +46,8 @@ pregunta ──► agente ──► LLM (qwen3:8b en Ollama, o API compatible co
 6. Además: máximo de 6 pasos por pregunta, y la herramienta de gráficos recibe SQL, no números,
    para que el modelo no pueda inventarse una barra.
 
-Probados en `tests/test_db_guardrails.py`.
+Probados en `tests/test_db_guardrails.py`. Las métricas se comprueban contra la realidad
+(marcadores de los 380 partidos, clasificación, goleadores) en `tests/test_metrics.py`.
 
 ## Uso
 
@@ -78,6 +79,13 @@ Messi 0,682.
 Lecciones: (1) un agente se equivoca con total seguridad, así que sin evaluaciones no sabes si
 funciona; (2) una capa de métricas ya calculadas ayuda más que afinar el prompt; (3) los modelos
 pequeños ignoran instrucciones finas del prompt: es mejor proteger con estructura que con texto.
+
+### Preguntas estrella (fase 1)
+
+| Pregunta | Respuesta del agente (qwen3:8b local) | ¿Correcta? |
+|---|---|---|
+| ¿Qué pareja de centrales funciona mejor en el Atlético? | Godín-Savić: 0,42 xG en contra/90 | Sí (omite que fueron 0 goles en 799 min y que la muestra es pequeña) |
+| ¿Quién llegó en mejor forma al final de la temporada? | Suárez | Sí (lo explica con jerga en vez de "14 goles en 5 partidos") |
 
 ## Datos
 
