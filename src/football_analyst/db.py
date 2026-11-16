@@ -97,12 +97,22 @@ class ReadOnlyDB:
         truncated = len(rows) > limit
         return QueryResult(columns, rows[:limit], truncated, elapsed_ms, sql)
 
-    def schema_description(self) -> str:
-        """Esquema en texto (tablas, columnas, tipos y comentarios) para el prompt del agente."""
+    def table_list(self) -> str:
+        """Una línea por tabla con su comentario: lo que va siempre en el prompt."""
+        rows = self.con.execute(
+            "SELECT table_name, comment FROM duckdb_tables() WHERE schema_name='main' "
+            "ORDER BY table_name"
+        ).fetchall()
+        return "\n".join(f"- {t}: {c or ''}".rstrip(": ") for t, c in rows)
+
+    def schema_description(self, only: list[str] | None = None) -> str:
+        """Esquema en texto (tablas, columnas, tipos y comentarios). `only` filtra tablas."""
         tables = self.con.execute(
             "SELECT table_name, comment FROM duckdb_tables() WHERE schema_name='main' "
             "ORDER BY table_name"
         ).fetchall()
+        if only:
+            tables = [t for t in tables if t[0] in set(only)]
         lines = []
         for table, comment in tables:
             lines.append(f"TABLE {table} -- {comment or ''}".rstrip(" -"))

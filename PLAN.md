@@ -72,6 +72,9 @@ Hecho:
       resultados; una corrección y, si persiste, aviso. Limitación conocida: cifras derivadas
       correctas ("unos 9 partidos") se marcan.
 - [x] Contexto de 16K en Ollama (`ollama/qwen3-8b-16k.Modelfile`) y aviso si se llena.
+- [x] Fallos del modelo (timeout, servidor caído) como resultado controlado, con traza.
+- [x] Esquema bajo demanda (`describe_tables`): de 7,5K a 4,9K tokens y la mitad de latencia.
+- [x] Temperatura por perfil (qwen3 razonando necesita 0,6: con 0 entró en bucle).
 - [x] Tests del bucle con un modelo falso guionizado (sin Ollama): reintento, límite de pasos,
       fuera de alcance, errores de herramienta. 65 tests en ~2 s.
 

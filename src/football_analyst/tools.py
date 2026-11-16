@@ -544,6 +544,14 @@ def make_chart(ctx: ToolContext, args: dict) -> dict:
     return {"chart": path, "bars": min(len(rows), 20)}
 
 
+def describe_tables(ctx: ToolContext, args: dict) -> dict:
+    names = args.get("tables") or []
+    text = ctx.db.schema_description(only=names)
+    if not text:
+        raise ToolError("Ninguna de esas tablas existe. Mira la lista de tablas del prompt.")
+    return {"schema": text}
+
+
 # ------------------------------------------------------------------ registro
 def _obj(props: dict, required: list[str] | None = None) -> dict:
     return {"type": "object", "properties": props, "required": required or []}
@@ -621,6 +629,12 @@ TOOLS: list[Tool] = [
     ),
     Tool(
         "team_table", "Clasificación final de La Liga 2015/16 con goles y xG.", _obj({}), team_table
+    ),
+    Tool(
+        "describe_tables",
+        "Columnas, tipos y descripción de las tablas indicadas. Úsala antes de run_sql.",
+        _obj({"tables": {"type": "array", "items": {"type": "string"}}}, ["tables"]),
+        describe_tables,
     ),
     Tool(
         "run_sql",

@@ -73,3 +73,8 @@ def test_database_is_read_only_even_if_validation_is_bypassed(db):
 
 def test_schema_description_includes_comments(db):
     assert "TABLE t -- tabla de prueba" in db.schema_description()
+
+
+def test_table_list_and_filtered_schema(db):
+    assert db.table_list() == "- t: tabla de prueba"
+    assert db.schema_description(only=["no_existe"]) == ""

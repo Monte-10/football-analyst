@@ -90,6 +90,12 @@ así que nunca vio los 799 minutos. Un modelo solo puede contar lo que ha consul
 - **Cifras respaldadas**: cada número de la respuesta tiene que salir de los datos.
 - **Fallos del modelo controlados** (timeout o servidor caído): respuesta clara y traza guardada.
 - **Contexto de 16K** en Ollama, que por defecto usa 4K y recorta sin avisar.
+- **Esquema bajo demanda** (`describe_tables`): el prompt lleva solo la lista de tablas. La
+  pregunta de los centrales pasó de 60 s a **32 s** y de 7.472 a 4.947 tokens de entrada.
+- **Temperatura por perfil**: con `temperature = 0`, qwen3 en modo razonamiento se quedó en una
+  pregunta copiando el esquema en bucle hasta el timeout de 180 s. Con 0,6 (lo que recomienda
+  Qwen) respondió en 35 s. El precio es que las respuestas varían entre ejecuciones, así que la
+  fase 3 medirá tasas de acierto repitiendo cada pregunta.
 - **67 tests en ~2 s**, incluido el bucle del agente con un modelo falso guionizado.
 
 **Antes y después.** La primera versión de las herramientas devolvía "Pareja más utilizada" entre

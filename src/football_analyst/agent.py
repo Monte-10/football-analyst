@@ -33,7 +33,8 @@ Datos: StatsBomb Open Data, {competitions}. No hay otras temporadas ni competici
 Cómo trabajar:
 - Usa la herramienta específica que encaje: rank_players (rankings), player_form (forma),
   pair_chemistry (parejas que funcionan juntas), compare_players (comparar jugadores),
-  pass_network (quién pasa a quién), team_table (clasificación). run_sql solo si ninguna sirve.
+  pass_network (quién pasa a quién), team_table (clasificación). run_sql solo si ninguna sirve
+  (antes, describe_tables para ver las columnas).
 - Si una herramienta devuelve un error, corrige los argumentos y vuelve a llamarla (por ejemplo,
   con el nombre completo de uno de los candidatos que te propone).
 - Estructura de la respuesta: PRIMERO responde a la pregunta (si hay "summary", su primer
@@ -45,8 +46,8 @@ Cómo trabajar:
 
 Equipos válidos: {teams}.
 
-Esquema de la base de datos (solo para run_sql):
-{schema}
+Tablas (para run_sql; pide sus columnas con describe_tables antes de escribir SQL):
+{tables}
 """
 
 
@@ -93,7 +94,7 @@ class Agent:
         self.system_prompt = SYSTEM_PROMPT.format(
             competitions=", ".join(comps),
             teams=", ".join(teams),
-            schema=db.schema_description(),
+            tables=db.table_list(),
         )
         self.tool_schemas = [t.schema() for t in TOOLS]
 

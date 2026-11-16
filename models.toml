@@ -19,6 +19,11 @@ extra_body = { reasoning_effort = "none" }
 
 [profiles.local]
 # Con razonamiento (por defecto en qwen3): más lento, acertó la primera pregunta.
+# Qwen recomienda temperature 0.6 / top_p 0.95 al razonar: con 0, en una pregunta el modelo se
+# quedó copiando el esquema en bucle hasta el timeout. Coste: las respuestas varían entre
+# ejecuciones, así que las evaluaciones deben repetir cada pregunta y medir la tasa de acierto.
+temperature = 0.6
+extra_body = { top_p = 0.95 }
 base_url = "http://localhost:11434/v1"
 model = "qwen3-8b-16k"  # ver ollama/qwen3-8b-16k.Modelfile
 context_window = 16384

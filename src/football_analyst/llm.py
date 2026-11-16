@@ -28,6 +28,7 @@ class Profile:
     price_in_per_mtok: float = 0.0
     price_out_per_mtok: float = 0.0
     extra_body: dict = field(default_factory=dict)  # parámetros propios del proveedor
+    temperature: float = 0.0  # 0 = casi determinista; qwen3 pensando necesita ~0.6
     context_window: int = 0  # tokens; 0 = desconocido. Sirve para avisar antes de recortar.
 
 
@@ -80,7 +81,7 @@ class LLM:
         body: dict = {
             "model": self.profile.model,
             "messages": messages,
-            "temperature": 0,
+            "temperature": self.profile.temperature,
             **self.profile.extra_body,
         }
         if tools:
