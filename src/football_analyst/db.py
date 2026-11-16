@@ -70,15 +70,23 @@ class ReadOnlyDB:
             raise QueryRejected("Solo se permiten consultas de lectura (SELECT).")
         return sql
 
-    def query(self, sql: str) -> QueryResult:
+    def query(
+        self, sql: str, params: list | None = None, max_rows: int | None = None
+    ) -> QueryResult:
+        """Ejecuta un SELECT. Los valores que vienen del modelo van en `params` (marcadores ?),
+        nunca pegados en el texto del SQL: así no pueden inyectar código.
+
+        max_rows: por defecto el límite del agente (50). Solo las búsquedas internas de las
+        herramientas (p. ej. la lista de jugadores para resolver un nombre) piden más."""
         sql = self.validate(sql)
+        limit = max_rows or self.max_rows
         # Pedimos una fila más del límite para saber si había más resultados.
-        wrapped = f"SELECT * FROM ({sql}) AS q LIMIT {self.max_rows + 1}"
+        wrapped = f"SELECT * FROM ({sql}) AS q LIMIT {int(limit) + 1}"
         timer = threading.Timer(self.timeout_s, self.con.interrupt)
         start = time.perf_counter()
         timer.start()
         try:
-            cur = self.con.execute(wrapped)
+            cur = self.con.execute(wrapped, params or [])
             rows = cur.fetchall()
             columns = [d[0] for d in cur.description]
         except duckdb.InterruptException as exc:
@@ -86,8 +94,8 @@ class ReadOnlyDB:
         finally:
             timer.cancel()
         elapsed_ms = (time.perf_counter() - start) * 1000
-        truncated = len(rows) > self.max_rows
-        return QueryResult(columns, rows[: self.max_rows], truncated, elapsed_ms, sql)
+        truncated = len(rows) > limit
+        return QueryResult(columns, rows[:limit], truncated, elapsed_ms, sql)
 
     def schema_description(self) -> str:
         """Esquema en texto (tablas, columnas, tipos y comentarios) para el prompt del agente."""

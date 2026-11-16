@@ -1,0 +1,83 @@
+"""Herramientas de alto nivel contra la base de datos real (se saltan si no existe)."""
+
+from pathlib import Path
+
+import pytest
+
+from football_analyst.db import ReadOnlyDB
+from football_analyst.tools import ToolContext, ToolError, call_tool, resolve_player, resolve_team
+
+DB = Path(__file__).resolve().parents[1] / "data" / "football.duckdb"
+pytestmark = pytest.mark.skipif(not DB.exists(), reason="falta data/football.duckdb (ingest)")
+
+
+@pytest.fixture(scope="module")
+def ctx(tmp_path_factory):
+    return ToolContext(ReadOnlyDB(DB), tmp_path_factory.mktemp("charts"))
+
+
+@pytest.mark.parametrize(
+    "name,team",
+    [
+        ("Atlético de Madrid", "Atlético Madrid"),
+        ("atleti", "Atlético Madrid"),
+        ("Barça", "Barcelona"),
+        ("Real Madrid", "Real Madrid"),
+        ("Deportivo", "RC Deportivo La Coruña"),
+    ],
+)
+def test_resolve_team(ctx, name, team):
+    assert resolve_team(ctx, name) == team
+
+
+@pytest.mark.parametrize("name", ["Madrid", "Girona"])
+def test_resolve_team_ambiguous_or_missing(ctx, name):
+    with pytest.raises(ToolError):
+        resolve_team(ctx, name)
+
+
+def test_resolve_player(ctx):
+    messi = resolve_player(ctx, "Messi")
+    assert resolve_player(ctx, "Lionel Andrés Messi Cuccittini") == messi
+    assert resolve_player(ctx, "Cristiano") == resolve_player(ctx, "Cristiano Ronaldo")
+    with pytest.raises(ToolError, match="Luis Suárez.*Denis Suárez|Denis Suárez.*Luis Suárez"):
+        resolve_player(ctx, "Suárez")  # ambiguo: devuelve candidatos, no adivina
+
+
+def test_pair_chemistry_always_returns_context(ctx):
+    r = call_tool(ctx, "pair_chemistry", {"team": "Atleti"})
+    assert r["rows"][0][:2] == ["Diego Godín", "Stefan Savić"]
+    assert "minutes_together" in r["columns"]
+    assert "AVISO muestra pequeña" in " ".join(r["notes"])
+    # El resumen separa la respuesta (mejor pareja) del contexto (la más utilizada).
+    s = r["summary"]
+    assert s["best_pair"] == "Diego Godín – Stefan Savić"
+    assert s["best_pair_goals_against"] == 0 and s["best_pair_small_sample"] is True
+    assert s["most_used_pair"] == "Diego Godín – José Giménez"
+    assert Path(r["chart"]).exists()
+
+
+def test_player_form_end_of_season(ctx):
+    r = call_tool(ctx, "player_form", {})
+    assert r["rows"][0][0] == "Luis Suárez" and r["rows"][0][4] == 14  # 14 goles en 5
+
+
+def test_player_form_single_player_is_in_date_order(ctx):
+    r = call_tool(ctx, "player_form", {"player": "Luis Suárez"})
+    dates = [row[-1] for row in r["rows"]]
+    assert dates == sorted(dates)  # la jornada 16 (aplazada) va donde se jugó
+    assert r["summary"]["last5_goals"] == 14
+
+
+def test_rank_players_rejects_unknown_metric(ctx):
+    assert "no válida" in call_tool(ctx, "rank_players", {"metric": "goals; DROP TABLE x"})["error"]
+
+
+def test_team_table_has_tiebreak(ctx):
+    rows = call_tool(ctx, "team_table", {})["rows"]
+    assert [r[1] for r in rows[10:12]] == ["Las Palmas", "Valencia"]
+
+
+def test_pass_network_top_link(ctx):
+    r = call_tool(ctx, "pass_network", {"team": "Barcelona", "top": 1})
+    assert set(r["rows"][0][:2]) == {"Jordi Alba", "Neymar"}

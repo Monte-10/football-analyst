@@ -58,16 +58,31 @@ Hecho:
       modelo).
 - [x] Errores de herramienta devueltos al modelo para que se corrija.
 
-Pendiente:
-- [ ] Herramientas de alto nivel además de SQL (`player_form`, `compare_players`,
-      `pair_chemistry`): menos libertad = menos errores en modelos pequeños.
-- [ ] Gráficos específicos: red de pases (nodos = jugadores en su posición media) y forma en el
-      tiempo (línea por jornada).
-- [ ] Detectar preguntas fuera de alcance (otra temporada, otra liga) y responder "no tengo esos
-      datos" sin consultar.
-- [ ] Comprobación final: cada número de la respuesta tiene que aparecer en algún resultado de
-      `run_sql` (si no, la respuesta se marca como no respaldada).
-- [ ] Interfaz mínima (CLI ya existe; quizá Streamlit o Gradio local para la demo).
+- [x] Herramientas de alto nivel: `rank_players`, `player_form`, `pair_chemistry`,
+      `compare_players`, `pass_network`, `team_table`; `run_sql` queda como plan B. Argumentos
+      acotados (listas cerradas), parámetros SQL (`?`) y nombres tolerantes ("Atleti", "Barça")
+      que preguntan si son ambiguos ("Suárez" → Luis, Damián o Denis).
+- [x] Siempre devuelven el contexto (minutos, avisos de muestra pequeña) y un `summary` que
+      separa la respuesta (p. ej. la mejor pareja) del contexto (la más utilizada).
+- [x] Gráficos automáticos: barras, forma en el tiempo (por fecha: hay jornadas aplazadas) y red
+      de pases sobre el campo.
+- [x] Fuera de alcance (`scope.py`): otra temporada u otra competición → "no tengo esos datos"
+      sin llamar al modelo.
+- [x] Cifras respaldadas (`grounding.py`): cada número de la respuesta debe estar en los
+      resultados; una corrección y, si persiste, aviso. Limitación conocida: cifras derivadas
+      correctas ("unos 9 partidos") se marcan.
+- [x] Contexto de 16K en Ollama (`ollama/qwen3-8b-16k.Modelfile`) y aviso si se llena.
+- [x] Tests del bucle con un modelo falso guionizado (sin Ollama): reintento, límite de pasos,
+      fuera de alcance, errores de herramienta. 65 tests en ~2 s.
+
+Límite conocido (para la fase 3): la comprobación de cifras mira NÚMEROS, no SIGNIFICADOS. En la
+batería de la fase 2 el modelo citó bien 0,868 y 0,834 pero los llamó "goles + asistencias por
+90" (eran xG + xA), y dijo "lateral" de un extremo. Se mitigó devolviendo posiciones en español y
+etiquetas de métricas, pero solo las evaluaciones con respuesta conocida lo medirán de verdad.
+
+Aplazado:
+- [ ] Interfaz web mínima (Streamlit o Gradio) para la demo: se decide en la fase 4, cuando se
+      grabe la demo; la CLI basta para desarrollar y evaluar.
 
 ## Fase 3: evaluación y observabilidad
 

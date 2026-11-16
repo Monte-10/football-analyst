@@ -28,6 +28,7 @@ class Profile:
     price_in_per_mtok: float = 0.0
     price_out_per_mtok: float = 0.0
     extra_body: dict = field(default_factory=dict)  # parámetros propios del proveedor
+    context_window: int = 0  # tokens; 0 = desconocido. Sirve para avisar antes de recortar.
 
 
 def load_profile(name: str | None = None, path: Path = MODELS_FILE) -> Profile:

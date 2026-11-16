@@ -6,48 +6,69 @@ gráfico: *"¿qué pareja de centrales funciona mejor en el Atlético?"*, *"¿qu
 
 El objetivo no es el fútbol, sino enseñar cómo se construye un agente fiable:
 
-- **Usa herramientas**: el modelo no responde de memoria; consulta los datos con SQL.
+- **Usa herramientas**: el modelo no responde de memoria; elige entre herramientas de
+  análisis (rankings, forma, química entre parejas, red de pases) o SQL como plan B.
 - **Tiene guardarraíles**: el SQL lo escribe un modelo, así que se trata como entrada no fiable.
 - **Se evalúa**: preguntas con respuesta conocida que se ejecutan en CI (fase 3).
 - **Se observa**: cada pregunta deja una traza con pasos, latencia, tokens y coste.
 - **No depende de un proveedor**: el modelo se cambia con configuración. Por defecto, un modelo
   abierto ejecutándose en local con Ollama (coste cero).
 
-Estado: **fase 1 terminada** (datos y métricas), fase 2 en curso. Ver [PLAN.md](PLAN.md).
+Estado: **fases 1 y 2 terminadas** (datos y métricas; agente con herramientas y guardarraíles).
+Siguiente: evaluación. Ver [PLAN.md](PLAN.md).
 
 ## Cómo funciona
 
 ```
-pregunta ──► agente ──► LLM (qwen3:8b en Ollama, o API compatible con OpenAI)
+pregunta ──► ¿fuera de alcance? ──sí──► "no tengo esos datos" (sin llamar al modelo)
+                 │ no
+                 ▼
+              agente ──► LLM (qwen3 8B en Ollama, o API compatible con OpenAI)
                │  ▲            │ pide una herramienta
                │  └── resultado┘
                ▼
-        run_sql / make_chart ──► guardarraíles ──► DuckDB (solo lectura)
-               │
+   rank_players · player_form · pair_chemistry · compare_players
+   pass_network · team_table · (plan B: run_sql / make_chart)
+               │  consultas con parámetros ──► guardarraíles ──► DuckDB (solo lectura)
                ▼
-     respuesta + SQL usado + gráfico + traza (traces/*.jsonl)
+   ¿cada cifra de la respuesta sale de los datos? ──no──► 1 corrección; si no, aviso
+               ▼
+   respuesta + SQL usado + gráfico + traza (traces/*.jsonl)
 ```
 
 | Pieza | Fichero | Qué hace |
 |---|---|---|
 | Ingesta | `src/football_analyst/ingest/statsbomb.py` | Descarga StatsBomb Open Data (JSON) a `data/raw/` |
 | Modelo de datos | `src/football_analyst/sql/statsbomb_model.sql` | Aplana los JSON y calcula métricas: temporada, forma, química entre parejas, equipos |
-| Herramienta SQL | `src/football_analyst/db.py` | Ejecuta SQL con 5 capas de protección |
+| Acceso a datos | `src/football_analyst/db.py` | SQL de solo lectura con 5 capas de protección |
+| Herramientas | `src/football_analyst/tools.py` | 6 herramientas de análisis + SQL como plan B |
+| Gráficos | `src/football_analyst/charts.py` | Barras, forma en el tiempo, red de pases |
+| Guardarraíles | `src/football_analyst/scope.py`, `grounding.py` | Fuera de alcance; cifras respaldadas |
 | Capa de modelos | `src/football_analyst/llm.py` + `models.toml` | Un cliente para Ollama, DeepSeek o Claude |
 | Agente | `src/football_analyst/agent.py` | Bucle modelo → herramienta → modelo, con trazas |
 
-### Guardarraíles de la herramienta SQL
+### Guardarraíles
 
+Sobre los datos (`db.py`):
 1. Base de datos abierta en **solo lectura**.
 2. **Sin acceso externo** (no puede leer ficheros ni URLs) y configuración bloqueada.
 3. **Una sola sentencia** y tiene que ser `SELECT`.
 4. **Límite de 50 filas**, avisando al modelo si se recorta.
 5. **Tiempo máximo** de 10 s por consulta.
-6. Además: máximo de 6 pasos por pregunta, y la herramienta de gráficos recibe SQL, no números,
-   para que el modelo no pueda inventarse una barra.
 
-Probados en `tests/test_db_guardrails.py`. Las métricas se comprueban contra la realidad
-(marcadores de los 380 partidos, clasificación, goleadores) en `tests/test_metrics.py`.
+Sobre el agente:
+6. **Herramientas con argumentos acotados**: métricas y posiciones de una lista cerrada, y los
+   valores van como parámetros SQL (`?`), nunca pegados en el texto: no hay inyección posible.
+7. **Fuera de alcance** (`scope.py`): otra temporada u otra competición se responde sin llamar
+   al modelo (0 € y 0 s).
+8. **Cifras respaldadas** (`grounding.py`): cada número de la respuesta tiene que aparecer en
+   los resultados de las herramientas; si no, una corrección y, si persiste, un aviso.
+9. **Máximo de 8 pasos** por pregunta, gráficos generados desde la base de datos (el modelo no
+   puede inventarse una barra) y aviso si el contexto del modelo está casi lleno.
+
+Tests (`uv run pytest`, 65 en ~2 s, sin modelo): guardarraíles, herramientas, el bucle del
+agente con un modelo falso guionizado, y las métricas contra la realidad (marcadores de los 380
+partidos, clasificación con desempate, goleadores).
 
 ## Uso
 
@@ -56,8 +77,9 @@ Requisitos: [uv](https://docs.astral.sh/uv/) y [Ollama](https://ollama.com).
 ```bash
 uv sync
 ollama pull qwen3:8b
+ollama create qwen3-8b-16k -f ollama/qwen3-8b-16k.Modelfile   # contexto de 16K (ver el fichero)
 uv run football-analyst ingest          # descarga ~1,1 GB y crea data/football.duckdb (~85 MB)
-uv run football-analyst ask "¿Qué jugadores generaron más xG por 90 minutos? Top 5 con gráfico."
+uv run football-analyst ask "¿Qué pareja de centrales funciona mejor en el Atlético de Madrid?"
 uv run football-analyst sql "SELECT * FROM player_season ORDER BY goals DESC LIMIT 5"
 uv run pytest
 ```
@@ -66,9 +88,12 @@ Para comparar con un modelo de pago: `export DEEPSEEK_API_KEY=...` y `--profile 
 
 ## Lo aprendido hasta ahora
 
-Primera pregunta, *"¿Qué jugadores generaron más xG por 90 minutos? Top 5"*. Respuesta correcta,
+### Fase 0: la primera pregunta
+
+*"¿Qué jugadores generaron más xG por 90 minutos? Top 5"*. Respuesta correcta en ese momento,
 calculada a mano: Cristiano Ronaldo 0,878 · Benzema 0,776 · Suárez 0,767 · Gameiro 0,685 ·
-Messi 0,682.
+Messi 0,682. (En la fase 1 los minutos pasaron a contar el descuento real de la primera parte y
+las cifras bajaron un poco, p. ej. Cristiano 0,871; el orden no cambió.)
 
 | Intento | Resultado | Tiempo (MacBook M4, 16 GB) |
 |---|---|---|
@@ -80,7 +105,7 @@ Lecciones: (1) un agente se equivoca con total seguridad, así que sin evaluacio
 funciona; (2) una capa de métricas ya calculadas ayuda más que afinar el prompt; (3) los modelos
 pequeños ignoran instrucciones finas del prompt: es mejor proteger con estructura que con texto.
 
-### Preguntas estrella (fase 1)
+### Fase 1: preguntas estrella con SQL libre
 
 | Pregunta | Respuesta del agente (qwen3:8b local) | ¿Correcta? |
 |---|---|---|

@@ -9,7 +9,8 @@ default = "local"
 
 [profiles.local-fast]
 base_url = "http://localhost:11434/v1"
-model = "qwen3:8b"
+model = "qwen3-8b-16k"  # ver ollama/qwen3-8b-16k.Modelfile
+context_window = 16384
 api_key_env = ""
 price_in_per_mtok = 0.0
 price_out_per_mtok = 0.0
@@ -19,7 +20,8 @@ extra_body = { reasoning_effort = "none" }
 [profiles.local]
 # Con razonamiento (por defecto en qwen3): más lento, acertó la primera pregunta.
 base_url = "http://localhost:11434/v1"
-model = "qwen3:8b"
+model = "qwen3-8b-16k"  # ver ollama/qwen3-8b-16k.Modelfile
+context_window = 16384
 api_key_env = ""
 price_in_per_mtok = 0.0
 price_out_per_mtok = 0.0

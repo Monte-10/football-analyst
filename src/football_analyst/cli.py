@@ -49,12 +49,14 @@ def cmd_ask(args: argparse.Namespace) -> None:
         print(f"--- SQL {i} ({q['row_count']} filas)\n{q['sql']}")
     for c in ans.charts:
         print(f"--- Gráfico: {c}")
+    for w in ans.warnings:
+        print(f"--- AVISO: {w}")
     tools = [s.detail.get("name") for s in ans.steps if s.kind == "tool"]
     errors = [s.detail["error"] for s in ans.steps if s.kind == "tool" and s.detail.get("error")]
     print(
         f"--- {ans.model} | {ans.total_ms / 1000:.1f} s | herramientas: {tools} | "
         f"tokens {ans.input_tokens}+{ans.output_tokens} | ${ans.cost_usd:.4f} | "
-        f"errores corregidos: {len(errors)}"
+        f"errores corregidos: {len(errors)} | {ans.stopped_reason}"
     )
     print(f"--- Traza: {write_trace(ans)}")
 

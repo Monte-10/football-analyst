@@ -1,0 +1,7 @@
+# Variante de qwen3:8b con 16K tokens de contexto.
+# Ollama usa por defecto 4096 tokens y RECORTA sin avisar lo que no cabe: con el esquema y las
+# 8 herramientas en el prompt, el agente perdería instrucciones sin que nadie se enterase.
+# Crear con:  ollama create qwen3-8b-16k -f ollama/qwen3-8b-16k.Modelfile
+# Coste: ~2,4 GB más de memoria para la caché de contexto (cabe en un Mac de 16 GB).
+FROM qwen3:8b
+PARAMETER num_ctx 16384
