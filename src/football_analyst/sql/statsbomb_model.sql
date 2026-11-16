@@ -239,25 +239,49 @@ LEFT JOIN g ga ON ga.match_id = s.match_id AND ga.team = s.opponent
 LEFT JOIN x xf ON xf.match_id = s.match_id AND xf.team = s.team
 LEFT JOIN x xa ON xa.match_id = s.match_id AND xa.team = s.opponent;
 
+-- Desempate de La Liga: 1) puntos; entre empatados a puntos, 2) puntos y 3) diferencia de goles
+-- en los partidos entre ellos ("mini-liga", vale para empates de 2 o más equipos);
+-- después 4) diferencia de goles general y 5) goles a favor.
 CREATE OR REPLACE TABLE team_season AS
+WITH base AS (
+    SELECT
+        team,
+        count(*)                                   AS matches,
+        sum(points)                                AS points,
+        count(*) FILTER (result = 'W')             AS wins,
+        count(*) FILTER (result = 'D')             AS draws,
+        count(*) FILTER (result = 'L')             AS losses,
+        sum(goals_for)                             AS goals_for,
+        sum(goals_against)                         AS goals_against,
+        sum(goals_for) - sum(goals_against)        AS goal_difference,
+        round(sum(xg_for), 1)                      AS xg_for,
+        round(sum(xg_against), 1)                  AS xg_against,
+        round(sum(xg_for) / count(*), 2)           AS xg_for_per_match,
+        round(sum(xg_against) / count(*), 2)       AS xg_against_per_match
+    FROM team_matches
+    GROUP BY team
+),
+h2h AS (
+    SELECT
+        tm.team,
+        sum(tm.points)                             AS h2h_points,
+        sum(tm.goals_for - tm.goals_against)       AS h2h_goal_difference
+    FROM team_matches tm
+    JOIN base a ON a.team = tm.team
+    JOIN base b ON b.team = tm.opponent AND b.points = a.points
+    GROUP BY tm.team
+)
 SELECT
-    team,
-    count(*)                                   AS matches,
-    sum(points)                                AS points,
-    count(*) FILTER (result = 'W')             AS wins,
-    count(*) FILTER (result = 'D')             AS draws,
-    count(*) FILTER (result = 'L')             AS losses,
-    sum(goals_for)                             AS goals_for,
-    sum(goals_against)                         AS goals_against,
-    sum(goals_for) - sum(goals_against)        AS goal_difference,
-    round(sum(xg_for), 1)                      AS xg_for,
-    round(sum(xg_against), 1)                  AS xg_against,
-    round(sum(xg_for) / count(*), 2)           AS xg_for_per_match,
-    round(sum(xg_against) / count(*), 2)       AS xg_against_per_match,
-    rank() OVER (ORDER BY sum(points) DESC,
-                 sum(goals_for) - sum(goals_against) DESC) AS position
-FROM team_matches
-GROUP BY team;
+    base.*,
+    coalesce(h2h.h2h_points, 0)                    AS h2h_points,
+    coalesce(h2h.h2h_goal_difference, 0)           AS h2h_goal_difference,
+    rank() OVER (ORDER BY base.points DESC,
+                          coalesce(h2h.h2h_points, 0) DESC,
+                          coalesce(h2h.h2h_goal_difference, 0) DESC,
+                          base.goal_difference DESC,
+                          base.goals_for DESC)     AS position
+FROM base
+LEFT JOIN h2h USING (team);
 
 -- =============================================================== capa de métricas: jugadores
 CREATE OR REPLACE TABLE player_match AS
@@ -445,7 +469,8 @@ COMMENT ON TABLE shots IS 'Un tiro por fila. xg = goles esperados de StatsBomb (
 COMMENT ON TABLE passes IS 'Un pase por fila. completed indica si llegó a un compañero; recipient_id es quien lo recibe; key_pass si acabó en tiro; xa = xG de ese tiro.';
 COMMENT ON TABLE goals IS 'Todos los goles, incluidos en propia puerta (own_goal; team = equipo que suma el gol).';
 COMMENT ON TABLE team_matches IS 'MÉTRICAS: una fila por equipo y partido: rival, goles y xG a favor y en contra, resultado (W/D/L) y puntos.';
-COMMENT ON TABLE team_season IS 'MÉTRICAS: clasificación final: puntos, posición, goles y xG a favor y en contra.';
+COMMENT ON TABLE team_season IS 'MÉTRICAS: clasificación final: puntos, posición (con el desempate de La Liga), goles y xG a favor y en contra.';
+COMMENT ON COLUMN team_season.h2h_points IS 'Puntos en los partidos contra equipos empatados a puntos (0 si no hay empate). Solo sirve para desempatar.';
 COMMENT ON TABLE player_match IS 'MÉTRICAS: una fila por jugador y partido: minutos, goles, asistencias, xG, xG sin penaltis, xA, pases clave.';
 COMMENT ON TABLE player_season IS 'MÉTRICAS: una fila por jugador y equipo en la temporada (totales y por 90 minutos). Úsala primero para rankings y comparaciones de jugadores.';
 COMMENT ON TABLE player_form IS 'MÉTRICAS DE FORMA: por jugador y partido, ventana de sus últimos 5 partidos jugados. is_latest = su último partido de la temporada. form_vs_season > 0 = mejor que su media.';

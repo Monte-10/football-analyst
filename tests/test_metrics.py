@@ -48,6 +48,21 @@ def test_final_table_top_three(con):
     ]
 
 
+REAL_TABLE_2015_16 = [
+    "Barcelona", "Real Madrid", "Atlético Madrid", "Villarreal", "Athletic Club",
+    "Celta Vigo", "Sevilla", "Málaga", "Real Sociedad", "Real Betis",
+    "Las Palmas", "Valencia", "Espanyol", "Eibar", "RC Deportivo La Coruña",
+    "Granada", "Sporting Gijón", "Rayo Vallecano", "Getafe", "Levante UD",
+]  # fmt: skip
+
+
+def test_full_table_order_uses_la_liga_head_to_head_tiebreak(con):
+    # Las Palmas-Valencia (44), Espanyol-Eibar (43) y Granada-Sporting (39) empatan a puntos
+    # y se ordenan por el enfrentamiento directo, no por la diferencia de goles general.
+    order = [r[0] for r in con.execute("SELECT team FROM team_season ORDER BY position").fetchall()]
+    assert order == REAL_TABLE_2015_16
+
+
 @pytest.mark.parametrize(
     "name,goals", [("Luis Suárez", 40), ("Cristiano Ronaldo", 35), ("Lionel Messi", 26)]
 )
