@@ -15,7 +15,8 @@ El objetivo no es el fútbol, sino enseñar cómo se construye un agente fiable:
   abierto ejecutándose en local con Ollama (coste cero).
 
 Estado: **fases 1 y 2 terminadas** (datos y métricas; agente con herramientas y guardarraíles).
-Siguiente: evaluación. Ver [PLAN.md](PLAN.md).
+Siguiente: evaluación. Ver [PLAN.md](PLAN.md) y, con capturas de cada versión,
+[docs/PROGRESO.md](docs/PROGRESO.md).
 
 ## Cómo funciona
 
@@ -111,6 +112,18 @@ pequeños ignoran instrucciones finas del prompt: es mejor proteger con estructu
 |---|---|---|
 | ¿Qué pareja de centrales funciona mejor en el Atlético? | Godín-Savić: 0,42 xG en contra/90 | Sí (omite que fueron 0 goles en 799 min y que la muestra es pequeña) |
 | ¿Quién llegó en mejor forma al final de la temporada? | Suárez | Sí (lo explica con jerga en vez de "14 goles en 5 partidos") |
+
+### Fase 2: con herramientas de alto nivel
+
+| Pregunta | Respuesta (qwen3 8B local) | ¿Correcta? |
+|---|---|---|
+| ¿Qué pareja de centrales funciona mejor en el Atlético? | Godín-Savić, 0,42 xG en contra/90; aviso: solo 799 min juntos; la titular, Godín-Giménez, 0,68 | Sí, completa |
+| ¿Quién llegó en mejor forma al final? | Suárez | Sí (añade un aviso inventado) |
+| ¿Con quién conectaba más Neymar? | Jordi Alba, 828 pases | Sí |
+| ¿Messi o Cristiano? | Cifras correctas | Etiquetas incorrectas: llama "goles + asistencias" a xG + xA |
+| ¿Quién marcó más en la Premier 2023/24? | "No tengo esos datos" en 0 s, sin llamar al modelo | Sí |
+
+Más detalle y capturas en [docs/PROGRESO.md](docs/PROGRESO.md).
 
 ## Datos
 

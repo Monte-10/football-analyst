@@ -9,7 +9,7 @@ import pytest
 
 from football_analyst.agent import MAX_STEPS, Agent
 from football_analyst.db import ReadOnlyDB
-from football_analyst.llm import Profile, Reply, ToolCall
+from football_analyst.llm import LLMError, Profile, Reply, ToolCall
 
 
 class FakeLLM:
@@ -153,3 +153,17 @@ def test_context_window_warning(db, tmp_path):
     a, _ = agent(db, tmp_path, [big])
     ans = a.ask("¿Algo?")
     assert any("Contexto casi lleno" in w for w in ans.warnings)
+
+
+def test_model_failure_is_a_controlled_result(db, tmp_path):
+    class Boom(FakeLLM):
+        def chat(self, messages, tools=None):
+            if len(self.seen) == 1:
+                raise LLMError("El modelo no respondió en 180 s (fake).")
+            return super().chat(messages, tools)
+
+    llm = Boom([call("run_sql", sql="SELECT player, goals FROM goals")])
+    ans = Agent(llm, db, out_dir=tmp_path / "out").ask("¿Cuántos goles marcó Suárez?")
+    assert ans.stopped_reason == "llm_error"
+    assert "no respondió" in ans.text
+    assert ans.queries  # lo hecho antes del fallo queda en la traza

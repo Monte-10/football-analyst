@@ -19,7 +19,7 @@ from pathlib import Path
 
 from .db import ReadOnlyDB
 from .grounding import unsupported_numbers
-from .llm import LLM
+from .llm import LLM, LLMError
 from .scope import check_scope
 from .tools import TOOLS, ToolContext, call_tool
 
@@ -72,7 +72,7 @@ class Answer:
     output_tokens: int = 0
     cost_usd: float = 0.0
     total_ms: float = 0.0
-    stopped_reason: str = "answered"  # answered | out_of_scope | max_steps
+    stopped_reason: str = "answered"  # answered | out_of_scope | max_steps | llm_error
 
 
 class Agent:
@@ -120,7 +120,18 @@ class Agent:
 
         # 2. Bucle modelo -> herramientas.
         for _ in range(MAX_STEPS):
-            reply = self.llm.chat(messages, self.tool_schemas)
+            t0 = time.perf_counter()
+            try:
+                reply = self.llm.chat(messages, self.tool_schemas)
+            except LLMError as exc:
+                # Un fallo del modelo es un resultado más: respuesta clara y traza guardada.
+                answer.steps.append(
+                    Step("llm", (time.perf_counter() - t0) * 1000, {"error": str(exc)})
+                )
+                answer.stopped_reason = "llm_error"
+                answer.text = f"No he podido completar la respuesta: {exc}"
+                answer.warnings.append(str(exc))
+                break
             answer.input_tokens += reply.input_tokens
             answer.output_tokens += reply.output_tokens
             answer.steps.append(

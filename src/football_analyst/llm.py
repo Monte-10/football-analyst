@@ -57,6 +57,10 @@ class Reply:
     extra: dict = field(default_factory=dict)
 
 
+class LLMError(Exception):
+    """El modelo no respondió (timeout, servidor caído, error de la API)."""
+
+
 class LLM:
     def __init__(self, profile: Profile, timeout_s: float = 180.0):
         self.profile = profile
@@ -82,9 +86,16 @@ class LLM:
         if tools:
             body["tools"] = tools
         start = time.perf_counter()
-        resp = self.http.post("/chat/completions", json=body)
+        try:
+            resp = self.http.post("/chat/completions", json=body)
+            resp.raise_for_status()
+        except httpx.TimeoutException as exc:
+            raise LLMError(
+                f"El modelo no respondió en {self.http.timeout.read:.0f} s ({self.profile.model})."
+            ) from exc
+        except httpx.HTTPError as exc:  # servidor caído, 4xx/5xx de la API...
+            raise LLMError(f"Error al llamar al modelo {self.profile.model}: {exc}") from exc
         latency_ms = (time.perf_counter() - start) * 1000
-        resp.raise_for_status()
         data = resp.json()
         msg = data["choices"][0]["message"]
         calls = []
