@@ -4,7 +4,6 @@ import sys
 from pathlib import Path
 
 import duckdb
-import matplotlib.pyplot as plt
 from mplsoccer import Pitch
 
 TEAM = sys.argv[1] if len(sys.argv) > 1 else "Barcelona"
