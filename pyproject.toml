@@ -1,7 +1,7 @@
 [project]
 name = "football-analyst"
 version = "0.1.0"
-description = "Agente que responde preguntas de fútbol con datos abiertos de StatsBomb, con SQL de solo lectura, evaluaciones y trazas."
+description = "An agent that answers football questions with StatsBomb open data: read-only SQL tools, guardrails, evaluations and traces."
 readme = "README.md"
 authors = [{ name = "Monte-10" }]
 requires-python = ">=3.13"

@@ -1,31 +1,31 @@
-# Perfiles de modelo. Todos hablan el protocolo "chat completions" compatible con OpenAI,
-# así que cambiar de modelo es cambiar de perfil: football-analyst ask --profile deepseek "..."
+# Model profiles. They all speak the OpenAI-compatible "chat completions" protocol, so switching
+# models means switching profiles: football-analyst ask --profile deepseek "..."
 #
-# api_key_env: nombre de la variable de entorno con la clave (nunca la clave aquí).
-# price_*_per_mtok: dólares por millón de tokens, para calcular el coste por pregunta en la
-# fase 3. Rellenar con los precios de la web del proveedor el día que se mida.
+# api_key_env: name of the environment variable holding the key (never the key itself).
+# price_*_per_mtok: dollars per million tokens, to compute the cost per question in phase 3.
+# Fill them in from the provider's pricing page on the day you measure.
 
 default = "local"
 
 [profiles.local-fast]
 base_url = "http://localhost:11434/v1"
-model = "qwen3-8b-16k"  # ver ollama/qwen3-8b-16k.Modelfile
+model = "qwen3-8b-16k"  # see ollama/qwen3-8b-16k.Modelfile
 context_window = 16384
 api_key_env = ""
 price_in_per_mtok = 0.0
 price_out_per_mtok = 0.0
-# Sin razonamiento previo: ~40 % más rápido, pero en la primera prueba cambió la métrica pedida.
+# No reasoning step: ~40% faster, but in the first test it swapped the metric it was asked for.
 extra_body = { reasoning_effort = "none" }
 
 [profiles.local]
-# Con razonamiento (por defecto en qwen3): más lento, acertó la primera pregunta.
-# Qwen recomienda temperature 0.6 / top_p 0.95 al razonar: con 0, en una pregunta el modelo se
-# quedó copiando el esquema en bucle hasta el timeout. Coste: las respuestas varían entre
-# ejecuciones, así que las evaluaciones deben repetir cada pregunta y medir la tasa de acierto.
+# With reasoning (qwen3's default): slower, got the first question right.
+# Qwen recommends temperature 0.6 / top_p 0.95 when reasoning: with 0, on one question the model
+# got stuck copying the schema in a loop until the timeout. Cost: answers vary between runs, so
+# the evaluations must repeat each question and measure the success rate.
 temperature = 0.6
 extra_body = { top_p = 0.95 }
 base_url = "http://localhost:11434/v1"
-model = "qwen3-8b-16k"  # ver ollama/qwen3-8b-16k.Modelfile
+model = "qwen3-8b-16k"  # see ollama/qwen3-8b-16k.Modelfile
 context_window = 16384
 api_key_env = ""
 price_in_per_mtok = 0.0
@@ -39,7 +39,7 @@ price_in_per_mtok = 0.0
 price_out_per_mtok = 0.0
 
 [profiles.claude-haiku]
-# Endpoint de compatibilidad con OpenAI de Anthropic (por probar en la fase 4).
+# Anthropic's OpenAI-compatible endpoint (to be tried in phase 4).
 base_url = "https://api.anthropic.com/v1"
 model = "claude-haiku-5-5"
 api_key_env = "ANTHROPIC_API_KEY"

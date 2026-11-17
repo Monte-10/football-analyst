@@ -1,13 +1,13 @@
-"""Acceso a DuckDB de solo lectura para el agente.
+"""Read-only DuckDB access for the agent.
 
-El SQL lo escribe un modelo de lenguaje, así que se trata como entrada no fiable.
-Las protecciones van en capas; si una falla, la siguiente frena:
-  1. La base de datos se abre en modo solo lectura (DuckDB rechaza cualquier escritura).
-  2. Acceso externo desactivado y configuración bloqueada: el SQL no puede leer ficheros del
-     disco ni URLs (read_csv('/etc/passwd'), httpfs...) ni volver a activarlo con SET.
-  3. Solo se acepta UNA sentencia y tiene que ser SELECT (incluye WITH ... SELECT).
-  4. Límite de filas: el resultado se recorta y se avisa al modelo de que está recortado.
-  5. Tiempo máximo: una consulta que tarda demasiado se interrumpe.
+The SQL is written by a language model, so it is treated as untrusted input.
+The protections are layered; if one fails, the next one stops it:
+  1. The database is opened read-only (DuckDB rejects any write).
+  2. External access disabled and configuration locked: the SQL cannot read files from disk or
+     URLs (read_csv('/etc/passwd'), httpfs...) nor turn that back on with SET.
+  3. Only ONE statement is accepted and it must be a SELECT (WITH ... SELECT included).
+  4. Row limit: the result is cut and the model is told it was cut.
+  5. Time limit: a query that takes too long is interrupted.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import duckdb
 
 
 class QueryRejected(ValueError):
-    """La consulta no ha pasado los guardarraíles (no se ha ejecutado)."""
+    """The query did not pass the guardrails (it was not run)."""
 
 
 @dataclass
@@ -56,31 +56,31 @@ class ReadOnlyDB:
 
     @staticmethod
     def validate(sql: str) -> str:
-        """Devuelve el SQL limpio o lanza QueryRejected."""
+        """Return the cleaned SQL or raise QueryRejected."""
         sql = sql.strip().rstrip(";").strip()
         if not sql:
-            raise QueryRejected("La consulta está vacía.")
+            raise QueryRejected("The query is empty.")
         try:
             statements = duckdb.extract_statements(sql)
-        except duckdb.Error as exc:  # error de sintaxis: se le devuelve al modelo para que corrija
-            raise QueryRejected(f"SQL no válido: {exc}") from exc
+        except duckdb.Error as exc:  # syntax error: sent back to the model so it can fix it
+            raise QueryRejected(f"Invalid SQL: {exc}") from exc
         if len(statements) != 1:
-            raise QueryRejected("Solo se permite una sentencia SQL por llamada.")
+            raise QueryRejected("Only one SQL statement per call is allowed.")
         if statements[0].type != duckdb.StatementType.SELECT:
-            raise QueryRejected("Solo se permiten consultas de lectura (SELECT).")
+            raise QueryRejected("Only read queries (SELECT) are allowed.")
         return sql
 
     def query(
         self, sql: str, params: list | None = None, max_rows: int | None = None
     ) -> QueryResult:
-        """Ejecuta un SELECT. Los valores que vienen del modelo van en `params` (marcadores ?),
-        nunca pegados en el texto del SQL: así no pueden inyectar código.
+        """Run a SELECT. Values that come from the model go in `params` (? placeholders), never
+        pasted into the SQL text: that way they cannot inject code.
 
-        max_rows: por defecto el límite del agente (50). Solo las búsquedas internas de las
-        herramientas (p. ej. la lista de jugadores para resolver un nombre) piden más."""
+        max_rows: defaults to the agent's limit (50). Only the tools' internal lookups (e.g. the
+        player list used to resolve a name) ask for more."""
         sql = self.validate(sql)
         limit = max_rows or self.max_rows
-        # Pedimos una fila más del límite para saber si había más resultados.
+        # Ask for one row more than the limit to know whether there were more results.
         wrapped = f"SELECT * FROM ({sql}) AS q LIMIT {int(limit) + 1}"
         timer = threading.Timer(self.timeout_s, self.con.interrupt)
         start = time.perf_counter()
@@ -90,7 +90,9 @@ class ReadOnlyDB:
             rows = cur.fetchall()
             columns = [d[0] for d in cur.description]
         except duckdb.InterruptException as exc:
-            raise QueryRejected(f"La consulta superó {self.timeout_s:.0f} s y se canceló.") from exc
+            raise QueryRejected(
+                f"The query took more than {self.timeout_s:.0f} s and was cancelled."
+            ) from exc
         finally:
             timer.cancel()
         elapsed_ms = (time.perf_counter() - start) * 1000
@@ -98,7 +100,7 @@ class ReadOnlyDB:
         return QueryResult(columns, rows[:limit], truncated, elapsed_ms, sql)
 
     def table_list(self) -> str:
-        """Una línea por tabla con su comentario: lo que va siempre en el prompt."""
+        """One line per table with its comment: what always goes into the prompt."""
         rows = self.con.execute(
             "SELECT table_name, comment FROM duckdb_tables() WHERE schema_name='main' "
             "ORDER BY table_name"
@@ -106,7 +108,7 @@ class ReadOnlyDB:
         return "\n".join(f"- {t}: {c or ''}".rstrip(": ") for t, c in rows)
 
     def schema_description(self, only: list[str] | None = None) -> str:
-        """Esquema en texto (tablas, columnas, tipos y comentarios). `only` filtra tablas."""
+        """Schema as text (tables, columns, types and comments). `only` filters tables."""
         tables = self.con.execute(
             "SELECT table_name, comment FROM duckdb_tables() WHERE schema_name='main' "
             "ORDER BY table_name"

@@ -9,7 +9,7 @@ wheels/
 # Virtual environments
 .venv
 
-# Datos descargados y base de datos local (no se suben: licencia y tamaño)
+# Downloaded data and local database (not committed: license and size)
 data/
 *.duckdb
 *.duckdb.wal

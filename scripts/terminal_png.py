@@ -1,10 +1,10 @@
-"""Convierte texto de terminal en una imagen PNG (para las capturas de docs/PROGRESO.md).
+"""Turn terminal text into a PNG image (for the screenshots in docs/PROGRESS.md).
 
-Uso:
-  uv run football-analyst ask "..." | uv run python scripts/terminal_png.py "Título" docs/img/x.png
+Usage:
+  uv run football-analyst ask "..." | uv run python scripts/terminal_png.py "Title" docs/img/x.png
 
-Colores: '$ ' = comando (verde), '--- ' = metadatos (gris), líneas con AVISO/Incorrecto (ámbar).
-Usa la fuente DejaVu Sans Mono que trae matplotlib: no necesita nada instalado.
+Colours: '$ ' = command (green), '--- ' = metadata (grey), lines with WARNING/Wrong (amber).
+Uses the DejaVu Sans Mono font bundled with matplotlib: nothing else to install.
 """
 
 from __future__ import annotations
@@ -45,7 +45,18 @@ def render(text: str, title: str, out: Path, width_chars: int = 104, size: int =
             color, fnt = GREEN, bold
         elif ln.startswith("--- "):
             color = MUTED
-        elif any(k in ln for k in ("AVISO", "Incorrecto", "INCORRECTO", "No puedo responder")):
+        elif any(
+            k in ln
+            for k in (
+                "WARNING",
+                "Wrong",
+                "WRONG",
+                "AVISO",
+                "Incorrecto",
+                "I can't answer",
+                "No puedo responder",
+            )
+        ):
             color = AMBER
         elif ln.startswith(("FAILED", "Error", "ERROR")):
             color = RED
@@ -58,5 +69,5 @@ def render(text: str, title: str, out: Path, width_chars: int = 104, size: int =
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        sys.exit("uso: ... | python scripts/terminal_png.py 'Título' salida.png")
+        sys.exit("usage: ... | python scripts/terminal_png.py 'Title' output.png")
     print(render(sys.stdin.read(), sys.argv[1], Path(sys.argv[2])))

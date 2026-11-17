@@ -1,12 +1,12 @@
-"""Descarga StatsBomb Open Data y lo carga en DuckDB.
+"""Download StatsBomb Open Data and load it into DuckDB.
 
-StatsBomb publica sus datos abiertos como ficheros JSON en GitHub:
-  data/matches/{competition_id}/{season_id}.json  -> partidos de una temporada
-  data/events/{match_id}.json                     -> cada evento (pase, tiro...) de un partido
-  data/lineups/{match_id}.json                    -> alineaciones, con minutos en cada posición
+StatsBomb publishes its open data as JSON files on GitHub:
+  data/matches/{competition_id}/{season_id}.json  -> a season's matches
+  data/events/{match_id}.json                     -> every event (pass, shot...) of a match
+  data/lineups/{match_id}.json                    -> lineups, with minutes in each position
 
-Los ficheros crudos se guardan en data/raw/statsbomb/ (fuera de git) y luego se cargan en
-DuckDB con SQL (ver sql/statsbomb_model.sql). Licencia: hay que citar a StatsBomb como fuente.
+The raw files are stored in data/raw/statsbomb/ (outside git) and then loaded into DuckDB with
+SQL (see sql/statsbomb_model.sql). License: StatsBomb must be credited as the data source.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ SQL_MODEL = Path(__file__).resolve().parents[1] / "sql" / "statsbomb_model.sql"
 
 
 def _download(client: httpx.Client, url: str, dest: Path) -> bool:
-    """Descarga url en dest si no existe ya. Devuelve True si ha descargado algo."""
+    """Download url into dest unless it already exists. Return True if something was downloaded."""
     if dest.exists() and dest.stat().st_size > 0:
         return False
     resp = client.get(url)
@@ -31,12 +31,12 @@ def _download(client: httpx.Client, url: str, dest: Path) -> bool:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(".part")
     tmp.write_bytes(resp.content)
-    tmp.rename(dest)  # escritura atómica: nunca queda un JSON a medias
+    tmp.rename(dest)  # atomic write: never a half-written JSON
     return True
 
 
 def download(competition_id: int, season_id: int, raw_dir: Path, workers: int = 6) -> list[int]:
-    """Descarga partidos, eventos y alineaciones de una temporada. Devuelve los match_id."""
+    """Download a season's matches, events and lineups. Return the match ids."""
     raw_dir = raw_dir / "statsbomb"
     matches_file = raw_dir / "matches" / f"{competition_id}_{season_id}.json"
     with httpx.Client(timeout=60, follow_redirects=True) as client:
@@ -50,12 +50,12 @@ def download(competition_id: int, season_id: int, raw_dir: Path, workers: int = 
 
         with ThreadPoolExecutor(max_workers=workers) as pool:
             results = list(pool.map(lambda job: _download(client, *job), jobs))
-    print(f"{len(match_ids)} partidos; {sum(results)} ficheros nuevos de {len(jobs)}")
+    print(f"{len(match_ids)} matches; {sum(results)} new files out of {len(jobs)}")
     return match_ids
 
 
 def load(db_path: Path, raw_dir: Path, competition_id: int, season_id: int) -> None:
-    """(Re)crea las tablas en DuckDB a partir de los JSON crudos."""
+    """(Re)create the DuckDB tables from the raw JSON files."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     sb = raw_dir / "statsbomb"
     params = {
@@ -73,4 +73,4 @@ def load(db_path: Path, raw_dir: Path, competition_id: int, season_id: int) -> N
             "ORDER BY table_name"
         ).fetchall():
             n = con.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0]
-            print(f"  {table:<22} {n:>9} filas")
+            print(f"  {table:<22} {n:>9} rows")

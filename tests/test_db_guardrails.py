@@ -1,4 +1,4 @@
-"""Los guardarraíles de la herramienta SQL. No necesitan modelo ni datos reales."""
+"""The SQL tool's guardrails. They need neither a model nor real data."""
 
 import duckdb
 import pytest
@@ -11,7 +11,7 @@ def db(tmp_path):
     path = tmp_path / "test.duckdb"
     with duckdb.connect(str(path)) as con:
         con.execute("CREATE TABLE t AS SELECT range AS n FROM range(200)")
-        con.execute("COMMENT ON TABLE t IS 'tabla de prueba'")
+        con.execute("COMMENT ON TABLE t IS 'test table'")
     ro = ReadOnlyDB(path, max_rows=50, timeout_s=1)
     yield ro
     ro.close()
@@ -49,7 +49,7 @@ def test_non_select_is_rejected(db, sql):
 
 
 def test_multiple_statements_rejected(db):
-    with pytest.raises(QueryRejected, match="una sentencia"):
+    with pytest.raises(QueryRejected, match="one SQL statement"):
         db.query("SELECT 1; DROP TABLE t")
 
 
@@ -59,22 +59,22 @@ def test_reading_files_is_blocked(db):
 
 
 def test_slow_query_is_cancelled(db):
-    with pytest.raises(QueryRejected, match="se canceló"):
+    with pytest.raises(QueryRejected, match="cancelled"):
         db.query(
             "SELECT count(*) FROM range(100000) a, range(100000) b WHERE a.range + b.range = 7"
         )
 
 
 def test_database_is_read_only_even_if_validation_is_bypassed(db):
-    # Defensa en profundidad: aunque alguien se saltase validate(), DuckDB no deja escribir.
+    # Defence in depth: even if someone skipped validate(), DuckDB refuses to write.
     with pytest.raises(duckdb.Error):
         db.con.execute("DELETE FROM t")
 
 
 def test_schema_description_includes_comments(db):
-    assert "TABLE t -- tabla de prueba" in db.schema_description()
+    assert "TABLE t -- test table" in db.schema_description()
 
 
 def test_table_list_and_filtered_schema(db):
-    assert db.table_list() == "- t: tabla de prueba"
-    assert db.schema_description(only=["no_existe"]) == ""
+    assert db.table_list() == "- t: test table"
+    assert db.schema_description(only=["does_not_exist"]) == ""

@@ -1,8 +1,8 @@
-"""Capa fina sobre el protocolo "chat completions" compatible con OpenAI.
+"""A thin layer over the OpenAI-compatible "chat completions" protocol.
 
-Ollama (local), DeepSeek y Anthropic aceptan este protocolo, así que un solo cliente sirve
-para todos. El agente solo conoce `LLM.chat(messages, tools) -> Reply`; no sabe qué modelo hay
-detrás. Cambiar de modelo = cambiar de perfil en models.toml.
+Ollama (local), DeepSeek and Anthropic all accept this protocol, so a single client serves all
+of them. The agent only knows `LLM.chat(messages, tools) -> Reply`; it does not know which model
+is behind it. Switching models = switching profiles in models.toml.
 """
 
 from __future__ import annotations
@@ -27,16 +27,18 @@ class Profile:
     api_key_env: str = ""
     price_in_per_mtok: float = 0.0
     price_out_per_mtok: float = 0.0
-    extra_body: dict = field(default_factory=dict)  # parámetros propios del proveedor
-    temperature: float = 0.0  # 0 = casi determinista; qwen3 pensando necesita ~0.6
-    context_window: int = 0  # tokens; 0 = desconocido. Sirve para avisar antes de recortar.
+    extra_body: dict = field(default_factory=dict)  # provider-specific parameters
+    temperature: float = 0.0  # 0 = near-deterministic; qwen3 in reasoning mode needs ~0.6
+    context_window: int = 0  # tokens; 0 = unknown. Used to warn before the context is cut.
 
 
 def load_profile(name: str | None = None, path: Path = MODELS_FILE) -> Profile:
     cfg = tomllib.loads(path.read_text())
     name = name or os.environ.get("FA_PROFILE") or cfg["default"]
     if name not in cfg["profiles"]:
-        raise SystemExit(f"Perfil '{name}' no existe. Disponibles: {', '.join(cfg['profiles'])}")
+        raise SystemExit(
+            f"Profile '{name}' does not exist. Available: {', '.join(cfg['profiles'])}"
+        )
     return Profile(name=name, **cfg["profiles"][name])
 
 
@@ -51,7 +53,7 @@ class ToolCall:
 class Reply:
     content: str
     tool_calls: list[ToolCall]
-    raw_message: dict  # el mensaje tal cual, para devolverlo al historial
+    raw_message: dict  # the message as is, to append it to the history
     input_tokens: int = 0
     output_tokens: int = 0
     latency_ms: float = 0.0
@@ -59,7 +61,7 @@ class Reply:
 
 
 class LLMError(Exception):
-    """El modelo no respondió (timeout, servidor caído, error de la API)."""
+    """The model did not answer (timeout, server down, API error)."""
 
 
 class LLM:
@@ -69,7 +71,7 @@ class LLM:
         if profile.api_key_env:
             key = os.environ.get(profile.api_key_env)
             if not key:
-                raise SystemExit(f"Falta la variable de entorno {profile.api_key_env}")
+                raise SystemExit(f"Missing environment variable {profile.api_key_env}")
             headers["Authorization"] = f"Bearer {key}"
         self.http = httpx.Client(base_url=profile.base_url, headers=headers, timeout=timeout_s)
 
@@ -92,10 +94,11 @@ class LLM:
             resp.raise_for_status()
         except httpx.TimeoutException as exc:
             raise LLMError(
-                f"El modelo no respondió en {self.http.timeout.read:.0f} s ({self.profile.model})."
+                f"The model did not answer within {self.http.timeout.read:.0f} s "
+                f"({self.profile.model})."
             ) from exc
-        except httpx.HTTPError as exc:  # servidor caído, 4xx/5xx de la API...
-            raise LLMError(f"Error al llamar al modelo {self.profile.model}: {exc}") from exc
+        except httpx.HTTPError as exc:  # server down, 4xx/5xx from the API...
+            raise LLMError(f"Error calling model {self.profile.model}: {exc}") from exc
         latency_ms = (time.perf_counter() - start) * 1000
         data = resp.json()
         msg = data["choices"][0]["message"]
@@ -105,7 +108,7 @@ class LLM:
             try:
                 parsed = json.loads(args) if isinstance(args, str) else args
             except json.JSONDecodeError:
-                parsed = {"_invalid_json": args}  # se lo devolvemos al modelo como error
+                parsed = {"_invalid_json": args}  # sent back to the model as an error
             calls.append(ToolCall(tc["id"], tc["function"]["name"], parsed))
         usage = data.get("usage") or {}
         raw = {"role": "assistant", "content": msg.get("content") or ""}

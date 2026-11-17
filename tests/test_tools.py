@@ -1,4 +1,4 @@
-"""Herramientas de alto nivel contra la base de datos real (se saltan si no existe)."""
+"""High-level tools against the real database (skipped if it does not exist)."""
 
 from pathlib import Path
 
@@ -8,7 +8,7 @@ from football_analyst.db import ReadOnlyDB
 from football_analyst.tools import ToolContext, ToolError, call_tool, resolve_player, resolve_team
 
 DB = Path(__file__).resolve().parents[1] / "data" / "football.duckdb"
-pytestmark = pytest.mark.skipif(not DB.exists(), reason="falta data/football.duckdb (ingest)")
+pytestmark = pytest.mark.skipif(not DB.exists(), reason="data/football.duckdb missing (ingest)")
 
 
 @pytest.fixture(scope="module")
@@ -41,15 +41,15 @@ def test_resolve_player(ctx):
     assert resolve_player(ctx, "Lionel Andrés Messi Cuccittini") == messi
     assert resolve_player(ctx, "Cristiano") == resolve_player(ctx, "Cristiano Ronaldo")
     with pytest.raises(ToolError, match="Luis Suárez.*Denis Suárez|Denis Suárez.*Luis Suárez"):
-        resolve_player(ctx, "Suárez")  # ambiguo: devuelve candidatos, no adivina
+        resolve_player(ctx, "Suárez")  # ambiguous: returns candidates instead of guessing
 
 
 def test_pair_chemistry_always_returns_context(ctx):
     r = call_tool(ctx, "pair_chemistry", {"team": "Atleti"})
     assert r["rows"][0][:2] == ["Diego Godín", "Stefan Savić"]
     assert "minutes_together" in r["columns"]
-    assert "AVISO muestra pequeña" in " ".join(r["notes"])
-    # El resumen separa la respuesta (mejor pareja) del contexto (la más utilizada).
+    assert "SMALL SAMPLE WARNING" in " ".join(r["notes"])
+    # The summary separates the answer (best pair) from the context (most used pair).
     s = r["summary"]
     assert s["best_pair"] == "Diego Godín – Stefan Savić"
     assert s["best_pair_goals_against"] == 0 and s["best_pair_small_sample"] is True
@@ -57,20 +57,26 @@ def test_pair_chemistry_always_returns_context(ctx):
     assert Path(r["chart"]).exists()
 
 
+def test_pair_chemistry_accepts_spanish_position_names(ctx):
+    r = call_tool(ctx, "pair_chemistry", {"team": "Atleti", "position": "central"})
+    assert r["summary"]["best_pair"] == "Diego Godín – Stefan Savić"
+
+
 def test_player_form_end_of_season(ctx):
     r = call_tool(ctx, "player_form", {})
-    assert r["rows"][0][0] == "Luis Suárez" and r["rows"][0][4] == 14  # 14 goles en 5
+    assert r["rows"][0][0] == "Luis Suárez" and r["rows"][0][4] == 14  # 14 goals in 5 matches
 
 
 def test_player_form_single_player_is_in_date_order(ctx):
     r = call_tool(ctx, "player_form", {"player": "Luis Suárez"})
     dates = [row[-1] for row in r["rows"]]
-    assert dates == sorted(dates)  # la jornada 16 (aplazada) va donde se jugó
+    assert dates == sorted(dates)  # matchweek 16 (postponed) goes where it was played
     assert r["summary"]["last5_goals"] == 14
 
 
 def test_rank_players_rejects_unknown_metric(ctx):
-    assert "no válida" in call_tool(ctx, "rank_players", {"metric": "goals; DROP TABLE x"})["error"]
+    error = call_tool(ctx, "rank_players", {"metric": "goals; DROP TABLE x"})["error"]
+    assert "Invalid metric" in error
 
 
 def test_team_table_has_tiebreak(ctx):

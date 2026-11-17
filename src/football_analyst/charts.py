@@ -1,4 +1,4 @@
-"""Gráficos. Siempre se dibujan con datos que salen de la base de datos, nunca del modelo."""
+"""Charts. Always drawn from data that comes out of the database, never from the model."""
 
 from __future__ import annotations
 
@@ -7,10 +7,10 @@ from pathlib import Path
 
 import matplotlib
 
-matplotlib.use("Agg")  # sin ventana: solo guarda PNG
+matplotlib.use("Agg")  # no window: only saves PNGs
 import matplotlib.pyplot as plt
 
-SOURCE = "Datos: StatsBomb Open Data · La Liga 2015/16"
+SOURCE = "Data: StatsBomb Open Data · La Liga 2015/16"
 BLUE, GREY, GREEN = "#3b6ea8", "#9aa5b1", "#2f9e6e"
 
 
@@ -18,7 +18,7 @@ def _save(fig, out_dir: Path, title: str) -> str:
     fig.text(0.99, 0.01, SOURCE, ha="right", fontsize=7, color="gray")
     fig.tight_layout()
     out_dir.mkdir(parents=True, exist_ok=True)
-    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60] or "grafico"
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60] or "chart"
     path = out_dir / f"{slug}.png"
     fig.savefig(path, dpi=120)
     plt.close(fig)
@@ -47,19 +47,19 @@ def form_chart(
     title: str,
     out_dir: Path,
 ) -> str:
-    """Línea de forma (xG sin penaltis + xA por 90, últimos 5 partidos) y goles por partido.
+    """Form line (non-penalty xG + xA per 90, last 5 matches) and goals per match.
 
-    Eje X = FECHA, no jornada: hay jornadas aplazadas que se jugaron meses después, y la forma
-    se calcula en orden de fecha."""
+    X axis = DATE, not matchweek: some matchweeks were postponed and played months later, and
+    form is computed in date order."""
     fig, ax = plt.subplots(figsize=(9, 4))
-    ax.bar(dates, goals, width=3, color=GREEN, alpha=0.35, label="goles en el partido")
+    ax.bar(dates, goals, width=3, color=GREEN, alpha=0.35, label="goals in the match")
     ax2 = ax.twinx()
-    ax2.plot(dates, form, color=BLUE, marker="o", ms=3, label="forma (últimos 5)")
-    ax2.axhline(season_avg, color=GREY, ls="--", lw=1, label="media de la temporada")
-    ax.set_xlabel("fecha del partido")
+    ax2.plot(dates, form, color=BLUE, marker="o", ms=3, label="form (last 5)")
+    ax2.axhline(season_avg, color=GREY, ls="--", lw=1, label="season average")
+    ax.set_xlabel("match date")
     fig.autofmt_xdate()
-    ax.set_ylabel("goles")
-    ax2.set_ylabel("xG sin penaltis + xA por 90")
+    ax.set_ylabel("goals")
+    ax2.set_ylabel("non-penalty xG + xA per 90")
     ax.set_title(title)
     lines = ax.get_legend_handles_labels()[0] + ax2.get_legend_handles_labels()[0]
     names = ax.get_legend_handles_labels()[1] + ax2.get_legend_handles_labels()[1]
@@ -68,7 +68,7 @@ def form_chart(
 
 
 def _pitch(ax) -> None:
-    """Campo de 120x80 (coordenadas StatsBomb), atacando hacia la derecha."""
+    """A 120x80 pitch (StatsBomb coordinates), attacking to the right."""
     ax.set_facecolor("#f4f7f2")
     lc = "#b9c4b4"
     ax.plot([0, 120, 120, 0, 0], [0, 0, 80, 80, 0], color=lc)
@@ -77,13 +77,13 @@ def _pitch(ax) -> None:
     for x0, x1 in ((0, 18), (120, 102)):
         ax.plot([x0, x1, x1, x0], [18, 18, 62, 62], color=lc)
     ax.set_xlim(-2, 122)
-    ax.set_ylim(82, -2)  # y de StatsBomb crece hacia abajo
+    ax.set_ylim(82, -2)  # StatsBomb's y grows downwards
     ax.set_aspect("equal")
     ax.axis("off")
 
 
 def pass_network(nodes: list[dict], edges: list[dict], title: str, out_dir: Path) -> str:
-    """nodes: {name, x, y, passes}; edges: {a, b, passes} (a y b son nombres de nodos)."""
+    """nodes: {name, x, y, passes}; edges: {a, b, passes} (a and b are node names)."""
     fig, ax = plt.subplots(figsize=(10, 7))
     _pitch(ax)
     pos = {n["name"]: (n["x"], n["y"]) for n in nodes}
@@ -110,5 +110,8 @@ def pass_network(nodes: list[dict], edges: list[dict], title: str, out_dir: Path
             zorder=2,
         )
         ax.text(n["x"], n["y"] + 5.5, n["name"].split()[-1], ha="center", fontsize=8, zorder=3)
-    ax.set_title(title + "\n(posición media de sus pases; grosor = pases entre ellos)", fontsize=11)
+    ax.set_title(
+        title + "\n(average position of their passes; line width = passes between them)",
+        fontsize=11,
+    )
     return _save(fig, out_dir, title)

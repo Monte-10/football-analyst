@@ -1,1 +1,1 @@
-"""Agente de análisis de fútbol con datos abiertos."""
+"""Football analysis agent built on open data."""

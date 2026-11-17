@@ -1,6 +1,6 @@
-"""La capa de métricas contra la realidad (La Liga 2015/16) y contra invariantes.
+"""The metrics layer against reality (La Liga 2015/16) and against invariants.
 
-Necesitan la base de datos real (`football-analyst ingest`); si no existe, se saltan.
+They need the real database (`football-analyst ingest`); if it does not exist, they are skipped.
 """
 
 from pathlib import Path
@@ -9,7 +9,7 @@ import duckdb
 import pytest
 
 DB = Path(__file__).resolve().parents[1] / "data" / "football.duckdb"
-pytestmark = pytest.mark.skipif(not DB.exists(), reason="falta data/football.duckdb (ingest)")
+pytestmark = pytest.mark.skipif(not DB.exists(), reason="data/football.duckdb missing (ingest)")
 
 
 @pytest.fixture(scope="module")
@@ -23,9 +23,9 @@ def one(con, sql, *params):
     return con.execute(sql, list(params)).fetchall()[0][0]
 
 
-# ------------------------------------------------------------------ hechos reales
+# ------------------------------------------------------------------ real-world facts
 def test_every_match_goals_add_up_to_the_final_score(con):
-    # Incluye los goles en propia puerta: sin ellos, este test falla.
+    # Includes own goals: without them, this test fails.
     wrong = one(
         con,
         """
@@ -57,8 +57,8 @@ REAL_TABLE_2015_16 = [
 
 
 def test_full_table_order_uses_la_liga_head_to_head_tiebreak(con):
-    # Las Palmas-Valencia (44), Espanyol-Eibar (43) y Granada-Sporting (39) empatan a puntos
-    # y se ordenan por el enfrentamiento directo, no por la diferencia de goles general.
+    # Las Palmas-Valencia (44), Espanyol-Eibar (43) and Granada-Sporting (39) are level on points
+    # and are ordered by head-to-head, not by overall goal difference.
     order = [r[0] for r in con.execute("SELECT team FROM team_season ORDER BY position").fetchall()]
     assert order == REAL_TABLE_2015_16
 
@@ -70,20 +70,20 @@ def test_top_scorers(con, name, goals):
     assert one(con, "SELECT goals FROM player_season WHERE player_name = ?", name) == goals
 
 
-# ------------------------------------------------------------------ invariantes
+# ------------------------------------------------------------------ invariants
 def test_metric_layer_does_not_multiply_rows(con):
-    # Si hubiera fan-out, los totales agregados no cuadrarían con las tablas de detalle.
+    # With fan-out, the aggregated totals would not match the detail tables.
     assert one(con, "SELECT sum(goals) FROM player_season") == one(
         con, "SELECT count(*) FROM shots WHERE is_goal"
     )
     assisted_xg = one(con, "SELECT sum(xg) FROM shots WHERE key_pass_id IS NOT NULL")
     assert one(con, "SELECT sum(xa) FROM passes") == pytest.approx(assisted_xg, abs=1e-6)
-    # player_season redondea cada fila a 2 decimales: la suma puede desviarse un poco.
+    # player_season rounds each row to 2 decimals: the sum may drift slightly.
     assert one(con, "SELECT sum(xa) FROM player_season") == pytest.approx(assisted_xg, abs=1.0)
 
 
 def test_minutes_are_within_match_length(con):
-    # Nadie juega más que la duración real del partido (máx. ~100 min con descuentos).
+    # Nobody plays longer than the real match length (max ~100 min with stoppage time).
     assert one(con, "SELECT max(minutes) FROM player_appearances") <= 105
     assert one(con, "SELECT min(minutes) FROM player_appearances") >= 0
 

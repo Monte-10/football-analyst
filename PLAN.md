@@ -1,129 +1,130 @@
 # Plan
 
-Cuatro fases, más o menos un fin de semana cada una. Regla: mejor pequeño y terminado que
-ambicioso a medias. Cada fase acaba con algo que se puede enseñar.
+Four phases, roughly one weekend each. Rule: small and finished beats ambitious and half-done.
+Every phase ends with something that can be shown.
 
-Restricciones: coste casi cero (modelo local con Ollama en el Mac, sin servidor de pago); APIs
-de pago solo para comparar sobre las evaluaciones, con unos 5 $ de crédito prepago sin recarga
-automática; solo datos públicos y gratuitos.
-
----
-
-## Fase 1: datos y métricas
-
-Objetivo: que las preguntas típicas se respondan con una consulta sencilla sobre tablas de
-métricas fiables, en vez de con SQL complicado sobre eventos crudos.
-
-Hecho:
-- [x] Ingesta de StatsBomb Open Data (La Liga 2015/16) en DuckDB.
-- [x] Tablas planas: `matches`, `players`, `player_appearances`, `player_stints`, `events`,
-      `shots`, `passes`, con descripciones (`COMMENT ON`) que el agente lee como esquema.
-- [x] `player_season`: totales y por 90 minutos (goles, xG, xG sin penaltis, asistencias,
-      pases clave, % de pase).
-- [x] Comprobaciones contra hechos conocidos: goleadores (Suárez 40, Cristiano 35, Messi 26) y
-      clasificación (Barça 91, Madrid 90, Atleti 88).
-
-- [x] **Reloj real** (tiempo transcurrido): el reloj de StatsBomb vuelve a 45:00 en la 2.ª parte
-      aunque la 1.ª durase hasta el 47:xx, así que no sirve para saber quién estaba en el campo.
-- [x] `goals` con goles en propia puerta; `team_matches` y `team_season` (clasificación, xG a
-      favor y en contra).
-- [x] **xA** (asistencias esperadas): xG del tiro que sigue a cada pase (`key_pass_id`).
-- [x] **Forma** (`player_form`): últimos 5 partidos jugados, xG sin penaltis + xA por 90,
-      comparado con la media de la temporada.
-- [x] **Química**: `pass_pairs` (quién pasa a quién) y `pair_on_pitch` (minutos juntos y goles
-      y xG del equipo a favor y en contra mientras ambos juegan).
-- [x] 10 tests de métricas: el marcador de los 380 partidos cuadra gol a gol, la clasificación
-      (91-90-88 y goles a favor y en contra) es exacta, y se cumplen invariantes (sin
-      multiplicar filas, minutos de pareja ≤ minutos de cada jugador...).
-- [x] El agente responde las preguntas estrella con el dato correcto: *"¿qué pareja de centrales
-      funciona mejor en el Atlético?"* → Godín-Savić (0,42 xG en contra/90, 0 goles en 799 min
-      juntos) y *"¿quién llegó en mejor forma?"* → Suárez (14 goles en sus últimos 5 partidos).
-      Pero omite matices pedidos (minutos juntos, aviso de muestra pequeña, gráfico).
-
-Descartado:
-- **Understat** (xG de la temporada actual): no publica condiciones de uso ni licencia, solo
-  se puede obtener por scraping y desde el 1-3 de noviembre de 2026 todas sus páginas muestran
-  "We will come back soon", sin fecha de vuelta. Reconsiderar solo si vuelve y publica
-  condiciones.
-
-## Fase 2: agente con herramientas y guardarraíles
-
-Hecho:
-- [x] Capa fina de modelos (`models.toml`): Ollama, DeepSeek y Claude por el protocolo
-      compatible con OpenAI; el perfil se elige con `--profile`.
-- [x] Bucle del agente con máximo de pasos.
-- [x] `run_sql`: solo lectura, sin acceso externo, una sentencia `SELECT`, 50 filas como máximo
-      y 10 s de tiempo máximo. Con tests.
-- [x] `make_chart`: gráfico de barras desde SQL (los números salen de la base de datos, no del
-      modelo).
-- [x] Errores de herramienta devueltos al modelo para que se corrija.
-
-- [x] Herramientas de alto nivel: `rank_players`, `player_form`, `pair_chemistry`,
-      `compare_players`, `pass_network`, `team_table`; `run_sql` queda como plan B. Argumentos
-      acotados (listas cerradas), parámetros SQL (`?`) y nombres tolerantes ("Atleti", "Barça")
-      que preguntan si son ambiguos ("Suárez" → Luis, Damián o Denis).
-- [x] Siempre devuelven el contexto (minutos, avisos de muestra pequeña) y un `summary` que
-      separa la respuesta (p. ej. la mejor pareja) del contexto (la más utilizada).
-- [x] Gráficos automáticos: barras, forma en el tiempo (por fecha: hay jornadas aplazadas) y red
-      de pases sobre el campo.
-- [x] Fuera de alcance (`scope.py`): otra temporada u otra competición → "no tengo esos datos"
-      sin llamar al modelo.
-- [x] Cifras respaldadas (`grounding.py`): cada número de la respuesta debe estar en los
-      resultados; una corrección y, si persiste, aviso. Limitación conocida: cifras derivadas
-      correctas ("unos 9 partidos") se marcan.
-- [x] Contexto de 16K en Ollama (`ollama/qwen3-8b-16k.Modelfile`) y aviso si se llena.
-- [x] Fallos del modelo (timeout, servidor caído) como resultado controlado, con traza.
-- [x] Esquema bajo demanda (`describe_tables`): de 7,5K a 4,9K tokens y la mitad de latencia.
-- [x] Temperatura por perfil (qwen3 razonando necesita 0,6: con 0 entró en bucle).
-- [x] Tests del bucle con un modelo falso guionizado (sin Ollama): reintento, límite de pasos,
-      fuera de alcance, errores de herramienta. 65 tests en ~2 s.
-
-Límite conocido (para la fase 3): la comprobación de cifras mira NÚMEROS, no SIGNIFICADOS. En la
-batería de la fase 2 el modelo citó bien 0,868 y 0,834 pero los llamó "goles + asistencias por
-90" (eran xG + xA), y dijo "lateral" de un extremo. Se mitigó devolviendo posiciones en español y
-etiquetas de métricas, pero solo las evaluaciones con respuesta conocida lo medirán de verdad.
-
-Aplazado:
-- [ ] Interfaz web mínima (Streamlit o Gradio) para la demo: se decide en la fase 4, cuando se
-      grabe la demo; la CLI basta para desarrollar y evaluar.
-
-## Fase 3: evaluación y observabilidad
-
-- [ ] 40–50 preguntas en `evals/questions.yaml`, cada una con la respuesta esperada calculada
-      con SQL escrito a mano (no por el agente) y un tipo de comprobación: valor exacto con
-      tolerancia, top-N en orden, conjunto de nombres, o "debe negarse".
-      Mezcla: rankings, jugador concreto, equipo, forma, parejas, preguntas ambiguas y fuera de
-      alcance.
-- [ ] `football-analyst eval --profile X`: ejecuta todas y saca una tabla de aciertos,
-      latencia (p50/p95), tokens, coste y errores de herramienta por pregunta.
-- [ ] CI en GitHub Actions: tests unitarios en cada push y un subconjunto de evals con un
-      modelo pequeño en Ollama (o con respuestas grabadas del modelo, si Ollama en CI es
-      demasiado lento).
-- [ ] Trazas: ya se escribe una línea JSONL por pregunta en `traces/`. Añadir un informe que las
-      resuma; opcional: exportarlas a OpenTelemetry/Langfuse local.
-
-## Fase 4: comparar modelos y publicar
-
-- [ ] Ejecutar las evals con: qwen3:8b con y sin razonamiento, otro modelo local (p. ej. uno
-      especializado en código) y 1–2 APIs de pago (DeepSeek, Claude Haiku) con el crédito
-      prepago.
-- [ ] Tabla en el README: aciertos, latencia, coste por pregunta y coste por pregunta acertada.
-- [ ] Demo grabada (2–3 min): una pregunta, el SQL, el gráfico, la traza y la tabla de evals.
-- [ ] Publicar en GitHub personal. Antes: comprobar el email de los commits (noreply de
-      GitHub) y que no se sube nada de `data/`, `traces/` ni claves.
+Constraints: near-zero cost (local model with Ollama on a Mac, no paid server); paid APIs only to
+compare on the evaluations, with about $5 of prepaid credit and no auto-recharge; only free,
+public data.
 
 ---
 
-## Después del plan (ideas, no comprometidas)
+## Phase 1: data and metrics
 
-- Más competiciones de StatsBomb Open: **Euro 2024** (51 partidos, con datos 360) y **Mundial
-  2022** (64 partidos). Sirven para preguntas de torneo y para probar que el agente funciona con
-  datos que no ha visto; no para forma o parejas (pocos partidos por equipo). Requiere que la
-  ingesta acepte varias competiciones a la vez.
-- StatsBomb Open no tiene ninguna liga masculina completa reciente (lo más nuevo: torneos de
-  2024, la Bundesliga 2023/24 solo con los partidos del Leverkusen).
+Goal: typical questions should be answered with a simple query over reliable metric tables, not
+with complicated SQL over raw events.
 
-## Primeros resultados
+Done:
+- [x] Ingestion of StatsBomb Open Data (La Liga 2015/16) into DuckDB.
+- [x] Flat tables: `matches`, `players`, `player_appearances`, `player_stints`, `events`,
+      `shots`, `passes`, with descriptions (`COMMENT ON`) that the agent reads as its schema.
+- [x] `player_season`: totals and per-90 figures (goals, xG, non-penalty xG, assists, key
+      passes, pass completion).
+- [x] Checks against known facts: top scorers (Suárez 40, Cristiano 35, Messi 26) and the table
+      (Barça 91, Madrid 90, Atlético 88).
+- [x] **Real clock** (elapsed time): StatsBomb's clock goes back to 45:00 in the second half even
+      if the first half lasted until 47:xx, so it cannot tell who was on the pitch at each moment.
+- [x] `goals` including own goals; `team_matches` and `team_season` (table, xG for and against),
+      with the **La Liga tiebreak** (head-to-head between teams level on points).
+- [x] **xA** (expected assists): xG of the shot each pass leads to (`key_pass_id`).
+- [x] **Form** (`player_form`): last 5 matches played, non-penalty xG + xA per 90, compared with
+      the season average.
+- [x] **Chemistry**: `pass_pairs` (who passes to whom) and `pair_on_pitch` (minutes together and
+      the team's goals and xG for and against while both play).
+- [x] Metric tests: the score of all 380 matches adds up goal by goal, the table matches reality
+      in all 20 positions, and invariants hold (no row multiplication, pair minutes ≤ each
+      player's minutes...).
+- [x] The agent answers the headline questions with the right figure: *"which centre-back pair
+      works best at Atlético?"* → Godín–Savić (0.42 xG against per 90, 0 goals in 799 minutes
+      together) and *"who finished the season in the best form?"* → Suárez (14 goals in his last 5
+      matches). But it leaves out requested context (minutes together, small-sample warning,
+      chart).
 
-Ver la sección "Lo aprendido hasta ahora" del [README](README.md): la misma pregunta pasó de
-incorrecta a correcta añadiendo una tabla de métricas y activando el razonamiento del modelo.
+Dropped:
+- **Understat** (xG for the current season): it publishes no terms of use or license, it can
+  only be obtained by scraping, and since 1–3 November 2026 every page shows "We will come back
+  soon" with no return date. Reconsider only if it comes back and publishes terms.
+
+## Phase 2: agent with tools and guardrails
+
+Done:
+- [x] Thin model layer (`models.toml`): Ollama, DeepSeek and Claude through the
+      OpenAI-compatible protocol; the profile is picked with `--profile`.
+- [x] Agent loop with a maximum number of steps.
+- [x] `run_sql`: read-only, no external access, a single `SELECT` statement, 50 rows at most and
+      a 10 s time limit. With tests.
+- [x] `make_chart`: bar chart from SQL (the numbers come from the database, not the model).
+- [x] Tool errors are sent back to the model so it can fix its call.
+- [x] High-level tools: `rank_players`, `player_form`, `pair_chemistry`, `compare_players`,
+      `pass_network`, `team_table`; `run_sql` stays as plan B. Bounded arguments (closed lists),
+      SQL parameters (`?`) and tolerant names ("Atleti", "Barça") that ask when ambiguous
+      ("Suárez" → Luis, Damián or Denis).
+- [x] They always return the context (minutes, small-sample warnings) and a `summary` that
+      separates the answer (e.g. the best pair) from the context (the most used pair).
+- [x] Automatic charts: bars, form over time (by date: some matchweeks were postponed) and a
+      passing network on the pitch.
+- [x] Out of scope (`scope.py`): another season or competition → "I don't have that data"
+      without calling the model. Understands English and Spanish questions.
+- [x] Grounded numbers (`grounding.py`): every number in the answer must be in the results; one
+      correction and, if it persists, a warning. Known limitation: correct derived figures ("about
+      9 matches") are flagged.
+- [x] 16K context in Ollama (`ollama/qwen3-8b-16k.Modelfile`) and a warning when it fills up.
+- [x] Model failures (timeout, server down) as a controlled outcome, with a trace.
+- [x] Schema on demand (`describe_tables`): from 7.5K to 4.9K input tokens and half the latency.
+- [x] Temperature per profile (qwen3 in reasoning mode needs 0.6: with 0 it got stuck in a loop).
+- [x] Tests of the loop with a fake scripted model (no Ollama): retry, step limit, out of scope,
+      tool errors, model failures.
+- [x] Everything in English (code, prompts, docs); the agent answers in the question's language.
+
+Known limitation (for phase 3): the number check looks at NUMBERS, not MEANINGS. In the phase 2
+battery the model quoted 0.868 and 0.834 correctly but called them "goals + assists per 90" (they
+were xG + xA), and it said "4 goals" for a 14-goal streak because 4 (his assists) was in the
+data. Metric labels in the tool results mitigate it, but only evaluations with known answers
+will really measure it.
+
+Postponed:
+- [ ] Minimal web UI (Streamlit or Gradio) for the demo: decided in phase 4, when the demo is
+      recorded; the CLI is enough to develop and evaluate.
+
+## Phase 3: evaluation and observability
+
+- [ ] 40–50 questions in `evals/questions.yaml`, each with the expected answer computed with
+      hand-written SQL (not by the agent) and a check type: exact value with tolerance, ordered
+      top-N, set of names, or "must refuse". Mix: rankings, a specific player, a team, form,
+      pairs, ambiguous and out-of-scope questions. Both English and Spanish.
+- [ ] Repeat each question several times (temperature 0.6 makes answers vary) and report the
+      success rate, not a single pass/fail.
+- [ ] Separate "correct figure" from "complete and correctly labelled answer" (a judge for the
+      wording, besides exact checks on the figures).
+- [ ] `football-analyst eval --profile X`: runs them all and prints a table with success rate,
+      latency (p50/p95), tokens, cost and tool errors per question.
+- [ ] CI on GitHub Actions: unit tests on every push, and a subset of evals with a small model in
+      Ollama (or with recorded model replies, if Ollama in CI is too slow).
+- [ ] Traces: one JSONL line per question is already written to `traces/`. Add a report that
+      summarises them; optional: export them to a local OpenTelemetry/Langfuse.
+
+## Phase 4: compare models and publish
+
+- [ ] Run the evals with: qwen3 8B with and without reasoning, another local model, and 1–2 paid
+      APIs (DeepSeek, Claude Haiku) with the prepaid credit.
+- [ ] Table in the README: success rate, latency, cost per question and cost per correct answer.
+- [ ] Recorded demo (2–3 min): a question, the SQL, the chart, the trace and the evals table.
+- [ ] Make the GitHub repository public. Before that: check the commit email and that nothing
+      from `data/`, `traces/` or any key is pushed.
+
+---
+
+## After the plan (ideas, not committed)
+
+- More StatsBomb Open competitions: **Euro 2024** (51 matches, with 360 data) and the **2022
+  World Cup** (64 matches). Good for tournament questions and to show the agent works on data it
+  has not seen; not for form or pairs (few matches per team). Needs an ingestion that accepts
+  several competitions at once.
+- StatsBomb Open has no recent complete men's league (the newest: 2024 tournaments, and the
+  2023/24 Bundesliga with Leverkusen's matches only).
+- A Spanish translation of the docs.
+
+## First results
+
+See "What we have learned so far" in the [README](README.md) and, with screenshots of each
+version, [docs/PROGRESS.md](docs/PROGRESS.md).

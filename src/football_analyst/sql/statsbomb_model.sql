@@ -1,13 +1,13 @@
--- Modelo de datos a partir de StatsBomb Open Data.
--- Los JSON crudos se leen con read_json; las columnas anidadas se guardan como JSON y se
--- aplanan aquí. Los marcadores {..._glob} los rellena football_analyst/ingest/statsbomb.py.
--- Los COMMENT ON se usan para describir el esquema al agente: escríbelos pensando en él.
+-- Data model built from StatsBomb Open Data.
+-- The raw JSON is read with read_json; nested columns are kept as JSON and flattened here.
+-- The {..._glob} placeholders are filled in by football_analyst/ingest/statsbomb.py.
+-- The COMMENT ON statements describe the schema to the agent: write them with the agent in mind.
 --
--- Orden: crudos (temporales) -> reloj real -> tablas base -> capa de métricas.
--- Regla de la capa de métricas: agregar cada fuente POR SEPARADO y unir después, nunca unir
--- tablas de detalle entre sí antes de agregar (si no, las filas se multiplican: fan-out).
+-- Order: raw (temporary) -> real clock -> base tables -> metrics layer.
+-- Metrics layer rule: aggregate each source SEPARATELY and join afterwards; never join detail
+-- tables to each other before aggregating (otherwise rows multiply: fan-out).
 
--- =============================================================== crudos
+-- =============================================================== raw
 CREATE OR REPLACE TABLE matches AS
 SELECT
     match_id,
@@ -51,11 +51,12 @@ SELECT match_id, team_name, p
 FROM teams
 WHERE match_id IN (SELECT match_id FROM matches);
 
--- =============================================================== reloj real
--- El reloj de StatsBomb vuelve a 45:00 al empezar la 2.ª parte aunque la 1.ª haya durado
--- hasta el 47:xx (descuento): un tiro en el 46:00 de la 1.ª y un cambio en el 46:00 de la 2.ª
--- tendrían la misma hora. Para ordenar y medir solapes usamos el TIEMPO TRANSCURRIDO:
---   t = minuto dentro de la parte + duración real de las partes anteriores.
+-- =============================================================== real clock
+-- StatsBomb's clock goes back to 45:00 when the second half starts, even if the first half
+-- lasted until 47:xx (stoppage time): a shot at 46:00 of the first half and a substitution at
+-- 46:00 of the second would have the same time. To order events and measure overlaps we use
+-- ELAPSED TIME:
+--   t = minute within the period + real length of the previous periods.
 CREATE OR REPLACE TEMP TABLE match_periods AS
 WITH d AS (
     SELECT
@@ -84,7 +85,7 @@ SELECT
 FROM events_raw e
 LEFT JOIN match_periods p USING (match_id, period);
 
--- =============================================================== tablas base
+-- =============================================================== base tables
 CREATE OR REPLACE TABLE players AS
 SELECT
     (p ->> 'player_id')::INTEGER                                      AS player_id,
@@ -179,7 +180,7 @@ SELECT
 FROM ev
 WHERE (type ->> 'name') = 'Shot';
 
--- xa: xG del tiro que generó el pase (0 si el pase no acabó en tiro).
+-- xa: xG of the shot the pass led to (0 if the pass did not end in a shot).
 CREATE OR REPLACE TABLE passes AS
 SELECT
     e.match_id,
@@ -203,7 +204,7 @@ FROM ev e
 LEFT JOIN shots s ON s.key_pass_id = e.id
 WHERE (e.type ->> 'name') = 'Pass';
 
--- Goles en propia puerta: StatsBomb crea un evento 'Own Goal For' en el equipo beneficiado.
+-- Own goals: StatsBomb creates an 'Own Goal For' event for the team that benefits.
 CREATE OR REPLACE TABLE goals AS
 SELECT match_id, team, player_id, t, minute, false AS own_goal, shot_type = 'Penalty' AS penalty
 FROM shots WHERE is_goal
@@ -211,7 +212,7 @@ UNION ALL
 SELECT match_id, team ->> 'name', NULL, t, minute, true, false
 FROM ev WHERE (type ->> 'name') = 'Own Goal For';
 
--- =============================================================== capa de métricas: equipos
+-- =============================================================== metrics layer: teams
 CREATE OR REPLACE TABLE team_matches AS
 WITH sides AS (
     SELECT match_id, match_date, matchweek, home_team AS team, away_team AS opponent, true AS home
@@ -239,9 +240,9 @@ LEFT JOIN g ga ON ga.match_id = s.match_id AND ga.team = s.opponent
 LEFT JOIN x xf ON xf.match_id = s.match_id AND xf.team = s.team
 LEFT JOIN x xa ON xa.match_id = s.match_id AND xa.team = s.opponent;
 
--- Desempate de La Liga: 1) puntos; entre empatados a puntos, 2) puntos y 3) diferencia de goles
--- en los partidos entre ellos ("mini-liga", vale para empates de 2 o más equipos);
--- después 4) diferencia de goles general y 5) goles a favor.
+-- La Liga tiebreak: 1) points; among teams level on points, 2) points and 3) goal difference in
+-- the matches between them (a "mini-league", works for ties of 2 or more teams);
+-- then 4) overall goal difference and 5) goals scored.
 CREATE OR REPLACE TABLE team_season AS
 WITH base AS (
     SELECT
@@ -283,7 +284,7 @@ SELECT
 FROM base
 LEFT JOIN h2h USING (team);
 
--- =============================================================== capa de métricas: jugadores
+-- =============================================================== metrics layer: players
 CREATE OR REPLACE TABLE player_match AS
 WITH sh AS (
     SELECT match_id, player_id,
@@ -349,7 +350,7 @@ SELECT
 FROM player_match
 GROUP BY player_id, team;
 
--- Forma: ventana de los últimos 5 partidos JUGADOS por el jugador, comparada con su temporada.
+-- Form: window over the player's last 5 matches PLAYED, compared with their season.
 CREATE OR REPLACE TABLE player_form AS
 WITH w AS (
     SELECT
@@ -376,7 +377,7 @@ SELECT
 FROM w
 JOIN player_season s ON s.player_id = w.player_id AND s.team = w.team;
 
--- =============================================================== capa de métricas: química
+-- =============================================================== metrics layer: chemistry
 CREATE OR REPLACE TABLE pass_pairs AS
 SELECT
     p.team,
@@ -394,8 +395,8 @@ JOIN players pr ON pr.player_id = p.recipient_id
 WHERE p.completed AND p.recipient_id IS NOT NULL
 GROUP BY ALL;
 
--- Para cada pareja de compañeros: tramos en que coinciden en el campo y qué pasó en ellos.
--- Cada tramo de solape tiene su id y se agrega por separado antes de unir (sin fan-out).
+-- For each pair of teammates: the stretches where both are on the pitch and what happened then.
+-- Each overlap stretch has its own id and is aggregated separately before joining (no fan-out).
 CREATE OR REPLACE TABLE pair_on_pitch AS
 WITH seg AS (
     SELECT
@@ -459,34 +460,34 @@ JOIN players pb ON pb.player_id = agg.player_b_id
 LEFT JOIN player_season sa ON sa.player_id = agg.player_a_id AND sa.team = agg.team
 LEFT JOIN player_season sb ON sb.player_id = agg.player_b_id AND sb.team = agg.team;
 
--- =============================================================== descripciones para el agente
-COMMENT ON TABLE matches IS 'Un partido por fila. Resultado final y jornada (matchweek).';
-COMMENT ON TABLE players IS 'Un jugador por fila. player_name es el nombre corto conocido (p. ej. Lionel Messi); full_name el nombre completo.';
-COMMENT ON TABLE player_appearances IS 'Una fila por jugador y partido jugado: equipo, si fue titular, posición inicial y minutos jugados.';
-COMMENT ON TABLE player_stints IS 'Tramos continuos de un jugador en el campo. from_minute/to_minute son tiempo transcurrido real (descuentos incluidos), comparable con la columna t de shots, passes, goals y events.';
-COMMENT ON TABLE events IS 'Todos los eventos del partido (pases, tiros, recuperaciones...). t = minuto transcurrido real. x va de 0 a 120 hacia la portería rival; y de 0 a 80.';
-COMMENT ON TABLE shots IS 'Un tiro por fila. xg = goles esperados de StatsBomb (probabilidad de gol del tiro). is_goal indica si fue gol. No incluye goles en propia puerta (están en goals).';
-COMMENT ON TABLE passes IS 'Un pase por fila. completed indica si llegó a un compañero; recipient_id es quien lo recibe; key_pass si acabó en tiro; xa = xG de ese tiro.';
-COMMENT ON TABLE goals IS 'Todos los goles, incluidos en propia puerta (own_goal; team = equipo que suma el gol).';
-COMMENT ON TABLE team_matches IS 'MÉTRICAS: una fila por equipo y partido: rival, goles y xG a favor y en contra, resultado (W/D/L) y puntos.';
-COMMENT ON TABLE team_season IS 'MÉTRICAS: clasificación final: puntos, posición (con el desempate de La Liga), goles y xG a favor y en contra.';
-COMMENT ON COLUMN team_season.h2h_points IS 'Puntos en los partidos contra equipos empatados a puntos (0 si no hay empate). Solo sirve para desempatar.';
-COMMENT ON TABLE player_match IS 'MÉTRICAS: una fila por jugador y partido: minutos, goles, asistencias, xG, xG sin penaltis, xA, pases clave.';
-COMMENT ON TABLE player_season IS 'MÉTRICAS: una fila por jugador y equipo en la temporada (totales y por 90 minutos). Úsala primero para rankings y comparaciones de jugadores.';
-COMMENT ON TABLE player_form IS 'MÉTRICAS DE FORMA: por jugador y partido, ventana de sus últimos 5 partidos jugados. is_latest = su último partido de la temporada. form_vs_season > 0 = mejor que su media.';
-COMMENT ON TABLE pass_pairs IS 'MÉTRICAS DE QUÍMICA: pases completados de passer a recipient (mismo equipo) en la temporada.';
-COMMENT ON TABLE pair_on_pitch IS 'MÉTRICAS DE QUÍMICA: una fila por pareja de compañeros: minutos que coinciden en el campo y goles/xG del equipo a favor y en contra MIENTRAS AMBOS JUEGAN. Para "qué pareja funciona mejor" filtra por posiciones y minutes_together (p. ej. >= 450).';
-COMMENT ON COLUMN player_appearances.minutes IS 'Minutos jugados en ese partido (incluye descuento).';
-COMMENT ON COLUMN player_appearances.position IS 'Posición StatsBomb al empezar a jugar, p. ej. Center Forward, Left Center Back, Goalkeeper.';
-COMMENT ON COLUMN shots.shot_type IS 'Open Play, Penalty, Free Kick o Corner.';
-COMMENT ON COLUMN player_season.main_position IS 'Posición más habitual. Centrales: Left Center Back, Right Center Back o Center Back.';
-COMMENT ON COLUMN player_season.minutes IS 'Minutos jugados en la temporada. Filtra p. ej. minutes >= 900 en rankings por 90.';
-COMMENT ON COLUMN player_season.xg_per90 IS 'Goles esperados (xG) por 90 minutos, penaltis incluidos.';
-COMMENT ON COLUMN player_season.npxg_plus_xa_per90 IS 'xG sin penaltis + xA por 90: participación esperada en goles.';
-COMMENT ON COLUMN player_season.goal_contributions_per90 IS 'Goles + asistencias por 90 minutos.';
-COMMENT ON COLUMN player_form.last5_npxg_plus_xa_per90 IS 'xG sin penaltis + xA por 90 en sus últimos 5 partidos jugados (hasta este partido incluido).';
-COMMENT ON COLUMN pair_on_pitch.xg_against_per90 IS 'xG concedido por el equipo por 90 minutos con la pareja en el campo. Menos es mejor (clave para defensas).';
-COMMENT ON COLUMN pair_on_pitch.xg_diff_per90 IS 'xG a favor menos xG en contra por 90 con la pareja en el campo. Más es mejor.';
+-- =============================================================== descriptions for the agent
+COMMENT ON TABLE matches IS 'One match per row. Final score and matchweek.';
+COMMENT ON TABLE players IS 'One player per row. player_name is the well-known short name (e.g. Lionel Messi); full_name is the full name.';
+COMMENT ON TABLE player_appearances IS 'One row per player and match played: team, whether they started, starting position and minutes played.';
+COMMENT ON TABLE player_stints IS 'Continuous stretches of a player on the pitch. from_minute/to_minute are real elapsed time (stoppage time included), comparable with the t column of shots, passes, goals and events.';
+COMMENT ON TABLE events IS 'Every match event (passes, shots, recoveries...). t = real elapsed minute. x goes from 0 to 120 towards the opponent goal; y from 0 to 80.';
+COMMENT ON TABLE shots IS 'One shot per row. xg = StatsBomb expected goals (probability that the shot is a goal). is_goal says whether it was a goal. Own goals are not here (they are in goals).';
+COMMENT ON TABLE passes IS 'One pass per row. completed says whether it reached a teammate; recipient_id is who received it; key_pass if it ended in a shot; xa = xG of that shot.';
+COMMENT ON TABLE goals IS 'Every goal, own goals included (own_goal; team = the team the goal counts for).';
+COMMENT ON TABLE team_matches IS 'METRICS: one row per team and match: opponent, goals and xG for and against, result (W/D/L) and points.';
+COMMENT ON TABLE team_season IS 'METRICS: final league table: points, position (with the La Liga tiebreak), goals and xG for and against.';
+COMMENT ON COLUMN team_season.h2h_points IS 'Points in matches against teams level on points (0 if there is no tie). Only used to break ties.';
+COMMENT ON TABLE player_match IS 'METRICS: one row per player and match: minutes, goals, assists, xG, non-penalty xG, xA, key passes.';
+COMMENT ON TABLE player_season IS 'METRICS: one row per player and team for the season (totals and per 90 minutes). Use it first for player rankings and comparisons.';
+COMMENT ON TABLE player_form IS 'FORM METRICS: per player and match, a window over their last 5 matches played. is_latest = their last match of the season. form_vs_season > 0 = better than their average.';
+COMMENT ON TABLE pass_pairs IS 'CHEMISTRY METRICS: completed passes from passer to recipient (same team) over the season.';
+COMMENT ON TABLE pair_on_pitch IS 'CHEMISTRY METRICS: one row per pair of teammates: minutes on the pitch together and the team goals/xG for and against WHILE BOTH PLAY. For "which pair works best" filter by position and minutes_together (e.g. >= 450).';
+COMMENT ON COLUMN player_appearances.minutes IS 'Minutes played in that match (stoppage time included).';
+COMMENT ON COLUMN player_appearances.position IS 'StatsBomb position when the player came on, e.g. Center Forward, Left Center Back, Goalkeeper.';
+COMMENT ON COLUMN shots.shot_type IS 'Open Play, Penalty, Free Kick or Corner.';
+COMMENT ON COLUMN player_season.main_position IS 'Most common position. Centre-backs: Left Center Back, Right Center Back or Center Back.';
+COMMENT ON COLUMN player_season.minutes IS 'Minutes played over the season. Filter e.g. minutes >= 900 in per-90 rankings.';
+COMMENT ON COLUMN player_season.xg_per90 IS 'Expected goals (xG) per 90 minutes, penalties included.';
+COMMENT ON COLUMN player_season.npxg_plus_xa_per90 IS 'Non-penalty xG + xA per 90: expected involvement in goals.';
+COMMENT ON COLUMN player_season.goal_contributions_per90 IS 'Goals + assists per 90 minutes.';
+COMMENT ON COLUMN player_form.last5_npxg_plus_xa_per90 IS 'Non-penalty xG + xA per 90 over their last 5 matches played (this match included).';
+COMMENT ON COLUMN pair_on_pitch.xg_against_per90 IS 'xG conceded by the team per 90 minutes with the pair on the pitch. Lower is better (key for defenders).';
+COMMENT ON COLUMN pair_on_pitch.xg_diff_per90 IS 'xG for minus xG against per 90 with the pair on the pitch. Higher is better.';
 
 DROP TABLE ev;
 DROP TABLE events_raw;

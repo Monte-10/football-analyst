@@ -1,132 +1,141 @@
 # football-analyst
 
-Un agente que responde preguntas de fútbol en lenguaje natural con **datos reales** y un
-gráfico: *"¿qué pareja de centrales funciona mejor en el Atlético?"*, *"¿quién genera más xG por
-90 minutos?"*.
+An agent that answers football questions in natural language with **real data** and a chart:
+*"which centre-back pair works best at Atlético Madrid?"*, *"who generates the most xG per 90
+minutes?"*.
 
-El objetivo no es el fútbol, sino enseñar cómo se construye un agente fiable:
+Football is the excuse. The point is to show how to build an agent you can trust:
 
-- **Usa herramientas**: el modelo no responde de memoria; elige entre herramientas de
-  análisis (rankings, forma, química entre parejas, red de pases) o SQL como plan B.
-- **Tiene guardarraíles**: el SQL lo escribe un modelo, así que se trata como entrada no fiable.
-- **Se evalúa**: preguntas con respuesta conocida que se ejecutan en CI (fase 3).
-- **Se observa**: cada pregunta deja una traza con pasos, latencia, tokens y coste.
-- **No depende de un proveedor**: el modelo se cambia con configuración. Por defecto, un modelo
-  abierto ejecutándose en local con Ollama (coste cero).
+- **It uses tools**: the model does not answer from memory; it picks analysis tools (rankings,
+  form, pair chemistry, passing networks) or SQL as a plan B.
+- **It has guardrails**: the SQL is written by a model, so it is treated as untrusted input.
+- **It is evaluated**: questions with known answers, run in CI (phase 3).
+- **It is observable**: every question leaves a trace with steps, latency, tokens and cost.
+- **It is provider-agnostic**: the model is switched through configuration. By default, an open
+  model running locally with Ollama (zero cost).
 
-Estado: **fases 1 y 2 terminadas** (datos y métricas; agente con herramientas y guardarraíles).
-Siguiente: evaluación. Ver [PLAN.md](PLAN.md) y, con capturas de cada versión,
-[docs/PROGRESO.md](docs/PROGRESO.md).
+Status: **phases 1 and 2 done** (data and metrics; agent with tools and guardrails). Next:
+evaluation. See [PLAN.md](PLAN.md) and, with screenshots of each version,
+[docs/PROGRESS.md](docs/PROGRESS.md).
 
-## Cómo funciona
+## How it works
 
 ```
-pregunta ──► ¿fuera de alcance? ──sí──► "no tengo esos datos" (sin llamar al modelo)
+question ──► out of scope? ──yes──► "I don't have that data" (no model call)
                  │ no
                  ▼
-              agente ──► LLM (qwen3 8B en Ollama, o API compatible con OpenAI)
-               │  ▲            │ pide una herramienta
-               │  └── resultado┘
+              agent ──► LLM (qwen3 8B on Ollama, or any OpenAI-compatible API)
+               │  ▲            │ asks for a tool
+               │  └── result ──┘
                ▼
    rank_players · player_form · pair_chemistry · compare_players
-   pass_network · team_table · (plan B: run_sql / make_chart)
-               │  consultas con parámetros ──► guardarraíles ──► DuckDB (solo lectura)
+   pass_network · team_table · (plan B: describe_tables / run_sql / make_chart)
+               │  parameterised queries ──► guardrails ──► DuckDB (read-only)
                ▼
-   ¿cada cifra de la respuesta sale de los datos? ──no──► 1 corrección; si no, aviso
+   is every number in the answer backed by the data? ──no──► 1 correction; then a warning
                ▼
-   respuesta + SQL usado + gráfico + traza (traces/*.jsonl)
+   answer + SQL used + chart + trace (traces/*.jsonl)
 ```
 
-| Pieza | Fichero | Qué hace |
+| Piece | File | What it does |
 |---|---|---|
-| Ingesta | `src/football_analyst/ingest/statsbomb.py` | Descarga StatsBomb Open Data (JSON) a `data/raw/` |
-| Modelo de datos | `src/football_analyst/sql/statsbomb_model.sql` | Aplana los JSON y calcula métricas: temporada, forma, química entre parejas, equipos |
-| Acceso a datos | `src/football_analyst/db.py` | SQL de solo lectura con 5 capas de protección |
-| Herramientas | `src/football_analyst/tools.py` | 6 herramientas de análisis + SQL como plan B |
-| Gráficos | `src/football_analyst/charts.py` | Barras, forma en el tiempo, red de pases |
-| Guardarraíles | `src/football_analyst/scope.py`, `grounding.py` | Fuera de alcance; cifras respaldadas |
-| Capa de modelos | `src/football_analyst/llm.py` + `models.toml` | Un cliente para Ollama, DeepSeek o Claude |
-| Agente | `src/football_analyst/agent.py` | Bucle modelo → herramienta → modelo, con trazas |
+| Ingestion | `src/football_analyst/ingest/statsbomb.py` | Downloads StatsBomb Open Data (JSON) to `data/raw/` |
+| Data model | `src/football_analyst/sql/statsbomb_model.sql` | Flattens the JSON and computes metrics: season, form, pair chemistry, teams |
+| Data access | `src/football_analyst/db.py` | Read-only SQL with 5 layers of protection |
+| Tools | `src/football_analyst/tools.py` | 6 analysis tools + SQL as plan B |
+| Charts | `src/football_analyst/charts.py` | Bars, form over time, passing network |
+| Guardrails | `src/football_analyst/scope.py`, `grounding.py` | Out of scope; grounded numbers |
+| Model layer | `src/football_analyst/llm.py` + `models.toml` | One client for Ollama, DeepSeek or Claude |
+| Agent | `src/football_analyst/agent.py` | Model → tool → model loop, with traces |
 
-### Guardarraíles
+### Guardrails
 
-Sobre los datos (`db.py`):
-1. Base de datos abierta en **solo lectura**.
-2. **Sin acceso externo** (no puede leer ficheros ni URLs) y configuración bloqueada.
-3. **Una sola sentencia** y tiene que ser `SELECT`.
-4. **Límite de 50 filas**, avisando al modelo si se recorta.
-5. **Tiempo máximo** de 10 s por consulta.
+On the data (`db.py`):
+1. The database is opened **read-only**.
+2. **No external access** (it cannot read files or URLs) and the configuration is locked.
+3. **A single statement**, and it must be a `SELECT`.
+4. **50-row limit**, telling the model when the result was cut.
+5. **10 s time limit** per query.
 
-Sobre el agente:
-6. **Herramientas con argumentos acotados**: métricas y posiciones de una lista cerrada, y los
-   valores van como parámetros SQL (`?`), nunca pegados en el texto: no hay inyección posible.
-7. **Fuera de alcance** (`scope.py`): otra temporada u otra competición se responde sin llamar
-   al modelo (0 € y 0 s).
-8. **Cifras respaldadas** (`grounding.py`): cada número de la respuesta tiene que aparecer en
-   los resultados de las herramientas; si no, una corrección y, si persiste, un aviso.
-9. **Máximo de 8 pasos** por pregunta, gráficos generados desde la base de datos (el modelo no
-   puede inventarse una barra) y aviso si el contexto del modelo está casi lleno.
+On the agent:
+6. **Tools with bounded arguments**: metrics and positions from a closed list, and values passed
+   as SQL parameters (`?`), never pasted into the text: no injection possible.
+7. **Out of scope** (`scope.py`): another season or competition is answered without calling the
+   model (no cost, no time).
+8. **Grounded numbers** (`grounding.py`): every number in the answer must appear in the tool
+   results; if not, one correction and, if it persists, a warning.
+9. **At most 8 steps** per question, charts generated from the database (the model cannot invent
+   a bar), a warning when the model's context is almost full, and model failures (timeouts)
+   turned into a clear answer with a saved trace.
 
-Tests (`uv run pytest`, 65 en ~2 s, sin modelo): guardarraíles, herramientas, el bucle del
-agente con un modelo falso guionizado, y las métricas contra la realidad (marcadores de los 380
-partidos, clasificación con desempate, goleadores).
+Tests (`uv run pytest`, 75 in ~2 s, no model needed): guardrails, tools, the agent loop with a
+fake scripted model, and the metrics against reality (scores of all 380 matches, the league table
+with its tiebreak, top scorers).
 
-## Uso
+## Usage
 
-Requisitos: [uv](https://docs.astral.sh/uv/) y [Ollama](https://ollama.com).
+Requirements: [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com).
 
 ```bash
 uv sync
 ollama pull qwen3:8b
-ollama create qwen3-8b-16k -f ollama/qwen3-8b-16k.Modelfile   # contexto de 16K (ver el fichero)
-uv run football-analyst ingest          # descarga ~1,1 GB y crea data/football.duckdb (~85 MB)
-uv run football-analyst ask "¿Qué pareja de centrales funciona mejor en el Atlético de Madrid?"
+ollama create qwen3-8b-16k -f ollama/qwen3-8b-16k.Modelfile   # 16K context (see the file)
+uv run football-analyst ingest          # downloads ~1.1 GB and builds data/football.duckdb (~85 MB)
+uv run football-analyst ask "Which centre-back pair works best at Atlético Madrid?"
 uv run football-analyst sql "SELECT * FROM player_season ORDER BY goals DESC LIMIT 5"
 uv run pytest
 ```
 
-Para comparar con un modelo de pago: `export DEEPSEEK_API_KEY=...` y `--profile deepseek`.
+The agent answers in the language of the question (English or Spanish).
 
-## Lo aprendido hasta ahora
+To compare with a paid model: `export DEEPSEEK_API_KEY=...` and `--profile deepseek`.
 
-### Fase 0: la primera pregunta
+## What we have learned so far
 
-*"¿Qué jugadores generaron más xG por 90 minutos? Top 5"*. Respuesta correcta en ese momento,
-calculada a mano: Cristiano Ronaldo 0,878 · Benzema 0,776 · Suárez 0,767 · Gameiro 0,685 ·
-Messi 0,682. (En la fase 1 los minutos pasaron a contar el descuento real de la primera parte y
-las cifras bajaron un poco, p. ej. Cristiano 0,871; el orden no cambió.)
+### Phase 0: the first question
 
-| Intento | Resultado | Tiempo (MacBook M4, 16 GB) |
+*"Which players generated the most xG per 90 minutes? Top 5"*. The correct answer at the time,
+computed by hand: Cristiano Ronaldo 0.878 · Benzema 0.776 · Suárez 0.767 · Gameiro 0.685 · Messi
+0.682. (In phase 1 the minutes started to include the real first-half stoppage time and the
+figures dropped slightly, e.g. Cristiano 0.871; the order did not change.)
+
+| Attempt | Result | Time (MacBook M4, 16 GB) |
 |---|---|---|
-| qwen3:8b, solo tablas de eventos | **Incorrecto**: unió tiros con minutos fila a fila y multiplicó los minutos (fan-out) | 158 s |
-| qwen3:8b sin razonamiento + tabla de métricas | **Incorrecto**: usó xG sin penaltis y lo llamó xG | ~45 s |
-| qwen3:8b con razonamiento + tabla de métricas | **Correcto** al decimal | ~77 s |
+| qwen3 8B, raw event tables only | **Wrong**: joined shots and minutes row by row and multiplied the minutes (fan-out) | 158 s |
+| qwen3 8B without reasoning + metrics table | **Wrong**: used non-penalty xG and called it xG | ~45 s |
+| qwen3 8B with reasoning + metrics table | **Correct** to the decimal | ~77 s |
 
-Lecciones: (1) un agente se equivoca con total seguridad, así que sin evaluaciones no sabes si
-funciona; (2) una capa de métricas ya calculadas ayuda más que afinar el prompt; (3) los modelos
-pequeños ignoran instrucciones finas del prompt: es mejor proteger con estructura que con texto.
+Lessons: (1) an agent is wrong with complete confidence, so without evaluations you do not know
+whether it works; (2) a layer of precomputed metrics helps more than tuning the prompt; (3) small
+models ignore fine-grained prompt instructions: protect with structure, not with text.
 
-### Fase 1: preguntas estrella con SQL libre
+### Phase 1: headline questions with free-form SQL
 
-| Pregunta | Respuesta del agente (qwen3:8b local) | ¿Correcta? |
+| Question | Agent's answer (local qwen3 8B) | Correct? |
 |---|---|---|
-| ¿Qué pareja de centrales funciona mejor en el Atlético? | Godín-Savić: 0,42 xG en contra/90 | Sí (omite que fueron 0 goles en 799 min y que la muestra es pequeña) |
-| ¿Quién llegó en mejor forma al final de la temporada? | Suárez | Sí (lo explica con jerga en vez de "14 goles en 5 partidos") |
+| Which centre-back pair works best at Atlético? | Godín–Savić: 0.42 xG against per 90 | Yes (leaves out the 0 goals in 799 minutes and the small sample) |
+| Who finished the season in the best form? | Suárez | Yes (explained with jargon instead of "14 goals in 5 matches") |
 
-### Fase 2: con herramientas de alto nivel
+### Phase 2: with high-level tools
 
-| Pregunta | Respuesta (qwen3 8B local) | ¿Correcta? |
+Run in English on the current version (local qwen3 8B, temperature 0.6):
+
+| Question | Agent's answer | Correct? |
 |---|---|---|
-| ¿Qué pareja de centrales funciona mejor en el Atlético? | Godín-Savić, 0,42 xG en contra/90; aviso: solo 799 min juntos; la titular, Godín-Giménez, 0,68 | Sí, completa |
-| ¿Quién llegó en mejor forma al final? | Suárez | Sí (añade un aviso inventado) |
-| ¿Con quién conectaba más Neymar? | Jordi Alba, 828 pases | Sí |
-| ¿Messi o Cristiano? | Cifras correctas | Etiquetas incorrectas: llama "goles + asistencias" a xG + xA |
-| ¿Quién marcó más en la Premier 2023/24? | "No tengo esos datos" en 0 s, sin llamar al modelo | Sí |
+| Which centre-back pair works best at Atlético Madrid? | Godín–Savić, 0.42 xG against per 90, 799 minutes together, 0 goals against, small-sample warning | Yes, complete |
+| Who finished the season in the best form? | Suárez | Yes (adds an invented "small sample" warning) |
+| Who did Neymar connect with most in passing? | Jordi Alba, 828 passes | Figure yes; invents that passes are counted in one direction only |
+| Who was better, Messi or Cristiano? | Real figures, but "Messi had more xG (21.26 vs 31.97)" | **No**: the conclusion contradicts its own numbers |
+| How did Suárez finish the season? | "There is no data for Suárez" | **No**: it used free SQL instead of `player_form`, searched the literal name, got 0 rows and concluded he did not exist (221 s) |
+| Who scored the most in the Premier League 2023/24? | "I can't answer that with the data I have", in 0 s, no model call | Yes |
 
-Más detalle y capturas en [docs/PROGRESO.md](docs/PROGRESO.md).
+The grounding check catches invented numbers, not wrong conclusions built from real ones. Each
+failure above becomes an evaluation question in phase 3.
 
-## Datos
+More detail and screenshots in [docs/PROGRESS.md](docs/PROGRESS.md).
 
-[StatsBomb Open Data](https://github.com/statsbomb/open-data): La Liga 2015/16 completa
-(380 partidos, 1,3 millones de eventos). Los datos no se incluyen en el repositorio; se
-descargan con `ingest`. Datos cortesía de StatsBomb.
+## Data
+
+[StatsBomb Open Data](https://github.com/statsbomb/open-data): the complete La Liga 2015/16
+season (380 matches, 1.3 million events). The data is not included in the repository; it is
+downloaded with `ingest`. Data courtesy of StatsBomb.
