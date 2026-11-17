@@ -142,7 +142,14 @@ blocks, fouls and "dribbled past" events.
 - [ ] Every new capability gets its own evaluation questions (phase 3 machinery).
 
 Limit: there is no 360/tracking data for this season, so only what happens around the ball is
-known: no off-ball runs, no defensive line height without the ball, no cover positions.
+known: no off-ball runs, no defensive line height without the ball, no cover positions. Approach:
+build first with what the event data allows, then add context and other data sources over time.
+
+Prototype (not wired into the agent yet): [`prototypes/pass_sequences.py`](prototypes/pass_sequences.py)
+draws a team's most repeated passing chains on the pitch. To do when it is integrated: labels that
+never overlap, a mini full-pitch locator, and a step-by-step animated version.
+
+![Prototype: Barcelona's most repeated passing chains](docs/img/prototype-pass-sequences.png)
 
 ---
 
