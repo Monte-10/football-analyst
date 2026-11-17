@@ -112,6 +112,38 @@ Postponed:
 - [ ] Make the GitHub repository public. Before that: check the commit email and that nothing
       from `data/`, `traces/` or any key is pushed.
 
+## Phase 5 (possible): coach mode
+
+Goal: ask like a coach, a sporting director or a president, and get the answer drawn on a pitch
+or in small, professional charts that can be shown to players or to a board. Start only after
+phase 3: polished charts on top of unmeasured answers would just make mistakes more convincing.
+
+Data checked in the current database: every pass has start/end coordinates and the foot used;
+plays are grouped into possessions; each match has the starting formation and positions; there
+are pressures (114k), duels (tackles won/lost, aerials), interceptions, recoveries, clearances,
+blocks, fouls and "dribbled past" events.
+
+- [ ] **Pitch visual layer**: one consistent, professional style (e.g. `mplsoccer`, open source)
+      for every pitch chart, exportable as PNG/PDF one-pagers.
+- [ ] **Passing sequences on the pitch**: a team's most repeated chains (A → B → C) over the
+      season, drawn with arrows at their real locations, and stepped through move by move.
+- [ ] **Lineups on the pitch**: the real starting XI and formation of any match; "best XI of
+      matchweek N" with a per-position rating whose formula is always shown (it is an opinion).
+- [ ] **Player style profiles**: dominant foot (share of passes by foot), ball-playing (pass
+      completion, progressive passes, passes under pressure, long balls) and defending
+      (pressures, tackles won %, aerials won %, interceptions, recoveries, dribbled past per
+      90, fouls), as percentile charts against players in the same position.
+- [ ] **Pair compatibility**: combine `pair_on_pitch` results with both players' styles (left/
+      right foot balance, two ball-players vs one aggressive and one covering) and compare pairs
+      across teams. A pair that never played together can only be *estimated*, and the agent
+      must say so.
+- [ ] **Recruitment view**: "which centre-back would fit Barcelona's style?" as a similarity
+      shortlist over style profiles, labelled as a shortlist, not a verdict.
+- [ ] Every new capability gets its own evaluation questions (phase 3 machinery).
+
+Limit: there is no 360/tracking data for this season, so only what happens around the ball is
+known: no off-ball runs, no defensive line height without the ball, no cover positions.
+
 ---
 
 ## After the plan (ideas, not committed)
