@@ -1,5 +1,3 @@
-"""Deterministic guardrails: question scope and number grounding (English and Spanish)."""
-
 import pytest
 
 from football_analyst.grounding import unsupported_numbers
@@ -71,7 +69,7 @@ def test_invented_numbers_are_caught():
 
 
 def test_derived_numbers_are_flagged_known_limitation():
-    # 799 / 90 ≈ 9 is correct, but it is not in the data: we prefer the false alarm.
+    # Known limitation: correct derived figures (799 / 90 ≈ 9) are flagged.
     assert unsupported_numbers("About 9 full matches.", DATA) == ["9"]
 
 

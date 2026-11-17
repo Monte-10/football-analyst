@@ -1,14 +1,4 @@
-"""Read-only DuckDB access for the agent.
-
-The SQL is written by a language model, so it is treated as untrusted input.
-The protections are layered; if one fails, the next one stops it:
-  1. The database is opened read-only (DuckDB rejects any write).
-  2. External access disabled and configuration locked: the SQL cannot read files from disk or
-     URLs (read_csv('/etc/passwd'), httpfs...) nor turn that back on with SET.
-  3. Only ONE statement is accepted and it must be a SELECT (WITH ... SELECT included).
-  4. Row limit: the result is cut and the model is told it was cut.
-  5. Time limit: a query that takes too long is interrupted.
-"""
+"""Read-only DuckDB access for SQL written by an LLM (untrusted input)."""
 
 from __future__ import annotations
 
@@ -21,7 +11,7 @@ import duckdb
 
 
 class QueryRejected(ValueError):
-    """The query did not pass the guardrails (it was not run)."""
+    """The query broke a guardrail and was not run."""
 
 
 @dataclass
@@ -56,13 +46,12 @@ class ReadOnlyDB:
 
     @staticmethod
     def validate(sql: str) -> str:
-        """Return the cleaned SQL or raise QueryRejected."""
         sql = sql.strip().rstrip(";").strip()
         if not sql:
             raise QueryRejected("The query is empty.")
         try:
             statements = duckdb.extract_statements(sql)
-        except duckdb.Error as exc:  # syntax error: sent back to the model so it can fix it
+        except duckdb.Error as exc:
             raise QueryRejected(f"Invalid SQL: {exc}") from exc
         if len(statements) != 1:
             raise QueryRejected("Only one SQL statement per call is allowed.")
@@ -73,14 +62,10 @@ class ReadOnlyDB:
     def query(
         self, sql: str, params: list | None = None, max_rows: int | None = None
     ) -> QueryResult:
-        """Run a SELECT. Values that come from the model go in `params` (? placeholders), never
-        pasted into the SQL text: that way they cannot inject code.
-
-        max_rows: defaults to the agent's limit (50). Only the tools' internal lookups (e.g. the
-        player list used to resolve a name) ask for more."""
+        """Values from the model go in params, never in the SQL text."""
         sql = self.validate(sql)
         limit = max_rows or self.max_rows
-        # Ask for one row more than the limit to know whether there were more results.
+        # One extra row tells us whether the result was cut.
         wrapped = f"SELECT * FROM ({sql}) AS q LIMIT {int(limit) + 1}"
         timer = threading.Timer(self.timeout_s, self.con.interrupt)
         start = time.perf_counter()
@@ -100,7 +85,7 @@ class ReadOnlyDB:
         return QueryResult(columns, rows[:limit], truncated, elapsed_ms, sql)
 
     def table_list(self) -> str:
-        """One line per table with its comment: what always goes into the prompt."""
+        """One line per table: the only schema the prompt always carries."""
         rows = self.con.execute(
             "SELECT table_name, comment FROM duckdb_tables() WHERE schema_name='main' "
             "ORDER BY table_name"
@@ -108,7 +93,6 @@ class ReadOnlyDB:
         return "\n".join(f"- {t}: {c or ''}".rstrip(": ") for t, c in rows)
 
     def schema_description(self, only: list[str] | None = None) -> str:
-        """Schema as text (tables, columns, types and comments). `only` filters tables."""
         tables = self.con.execute(
             "SELECT table_name, comment FROM duckdb_tables() WHERE schema_name='main' "
             "ORDER BY table_name"

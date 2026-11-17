@@ -1,7 +1,3 @@
-# qwen3:8b with a 16K-token context window.
-# Ollama uses 4096 tokens by default and silently CUTS whatever does not fit: with the tools and
-# the table list in the prompt, the agent would lose instructions without anyone noticing.
-# Create it with:  ollama create qwen3-8b-16k -f ollama/qwen3-8b-16k.Modelfile
-# Cost: ~2.4 GB more memory for the context cache (fits on a 16 GB Mac).
+# Ollama defaults to 4K tokens and silently cuts the rest. Create: ollama create qwen3-8b-16k -f <this file>
 FROM qwen3:8b
 PARAMETER num_ctx 16384

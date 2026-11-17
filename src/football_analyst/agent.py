@@ -1,12 +1,4 @@
-"""The agent: a model -> tool -> model loop, with guardrails and traces.
-
-How a question is handled:
-  1. Scope (scope.py): if it asks about data we do not have, answer without calling the model.
-  2. Loop: the model picks tools (tools.py) until it answers, up to a maximum number of steps.
-  3. Grounding (grounding.py): every number in the answer must come from the tool results. If
-     not, the model gets ONE chance to fix it; if numbers are still unsupported, the answer is
-     flagged.
-"""
+"""Agent loop: scope check, then model and tools, then a grounding check."""
 
 from __future__ import annotations
 
@@ -66,7 +58,7 @@ class Answer:
     profile: str
     model: str
     steps: list[Step] = field(default_factory=list)
-    queries: list[dict] = field(default_factory=list)  # SQL that ran, with its result
+    queries: list[dict] = field(default_factory=list)
     charts: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     unsupported_numbers: list[str] = field(default_factory=list)
@@ -104,7 +96,6 @@ class Agent:
         answer = Answer(question=question, text="", profile=p.name, model=p.model)
         start = time.perf_counter()
 
-        # 1. Scope: no model call, no cost.
         reason = check_scope(question)
         if reason:
             answer.text = f"I can't answer that with the data I have. {reason}"
@@ -113,20 +104,18 @@ class Agent:
             return answer
 
         ctx = ToolContext(self.db, self.out_dir)
-        evidence: list = [question]  # the answer's numbers may only come from here
+        evidence: list = [question]  # numbers in the answer must come from here
         messages = [
             {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": question},
         ]
         grounding_retry_used = False
 
-        # 2. Model -> tools loop.
         for _ in range(MAX_STEPS):
             t0 = time.perf_counter()
             try:
                 reply = self.llm.chat(messages, self.tool_schemas)
             except LLMError as exc:
-                # A model failure is just another outcome: a clear answer and a saved trace.
                 answer.steps.append(
                     Step("llm", (time.perf_counter() - t0) * 1000, {"error": str(exc)})
                 )
@@ -180,10 +169,10 @@ class Agent:
                     )
                 continue
 
-            # 3. Final answer: is every number backed by the data?
             text = strip_thinking(reply.content)
             missing = unsupported_numbers(text, evidence)
             answer.steps.append(Step("grounding", 0, {"unsupported": missing}))
+            # One correction attempt; if numbers are still unsupported, flag them.
             if missing and not grounding_retry_used:
                 grounding_retry_used = True
                 messages.append(
@@ -216,12 +205,11 @@ class Agent:
 
 
 def strip_thinking(text: str) -> str:
-    """Some models (qwen3) return their reasoning inside <think>...</think>."""
+    """qwen3 may return its reasoning inside <think> tags."""
     return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
 
 
 def write_trace(answer: Answer, trace_dir: Path = Path("traces")) -> Path:
-    """One JSON line per question: the basis for measuring latency, cost and errors (phase 3)."""
     trace_dir.mkdir(parents=True, exist_ok=True)
     now = datetime.now(UTC)
     path = trace_dir / f"{now:%Y-%m-%d}.jsonl"

@@ -1,5 +1,3 @@
-"""The SQL tool's guardrails. They need neither a model nor real data."""
-
 import duckdb
 import pytest
 
@@ -66,7 +64,7 @@ def test_slow_query_is_cancelled(db):
 
 
 def test_database_is_read_only_even_if_validation_is_bypassed(db):
-    # Defence in depth: even if someone skipped validate(), DuckDB refuses to write.
+    # Defence in depth: DuckDB itself refuses writes.
     with pytest.raises(duckdb.Error):
         db.con.execute("DELETE FROM t")
 

@@ -1,11 +1,3 @@
-"""Command line.
-
-football-analyst ingest                    # download and load La Liga 2015/16
-football-analyst ask "Who ...?"            # ask the agent (local model by default)
-football-analyst ask --profile deepseek "..."
-football-analyst sql "SELECT ..."          # the same SQL tool the agent uses
-"""
-
 from __future__ import annotations
 
 import argparse

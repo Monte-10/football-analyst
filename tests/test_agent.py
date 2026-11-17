@@ -1,8 +1,4 @@
-"""The agent loop with a FAKE model that plays scripted replies.
-
-These tests need neither Ollama nor real data: they check the agent's logic (tools, retry on
-unsupported numbers, step limit, out of scope, model failures) in milliseconds.
-"""
+"""Agent loop tests with a scripted fake model (no Ollama needed)."""
 
 import duckdb
 import pytest

@@ -1,4 +1,4 @@
-"""Charts. Always drawn from data that comes out of the database, never from the model."""
+"""Charts are drawn from database rows, never from model output."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import matplotlib
 
-matplotlib.use("Agg")  # no window: only saves PNGs
+matplotlib.use("Agg")  # headless
 import matplotlib.pyplot as plt
 
 SOURCE = "Data: StatsBomb Open Data · La Liga 2015/16"
@@ -47,10 +47,7 @@ def form_chart(
     title: str,
     out_dir: Path,
 ) -> str:
-    """Form line (non-penalty xG + xA per 90, last 5 matches) and goals per match.
-
-    X axis = DATE, not matchweek: some matchweeks were postponed and played months later, and
-    form is computed in date order."""
+    """X axis is the match date: some matchweeks were postponed."""
     fig, ax = plt.subplots(figsize=(9, 4))
     ax.bar(dates, goals, width=3, color=GREEN, alpha=0.35, label="goals in the match")
     ax2 = ax.twinx()
@@ -68,7 +65,6 @@ def form_chart(
 
 
 def _pitch(ax) -> None:
-    """A 120x80 pitch (StatsBomb coordinates), attacking to the right."""
     ax.set_facecolor("#f4f7f2")
     lc = "#b9c4b4"
     ax.plot([0, 120, 120, 0, 0], [0, 0, 80, 80, 0], color=lc)
@@ -77,13 +73,13 @@ def _pitch(ax) -> None:
     for x0, x1 in ((0, 18), (120, 102)):
         ax.plot([x0, x1, x1, x0], [18, 18, 62, 62], color=lc)
     ax.set_xlim(-2, 122)
-    ax.set_ylim(82, -2)  # StatsBomb's y grows downwards
+    ax.set_ylim(82, -2)  # StatsBomb's y axis points down
     ax.set_aspect("equal")
     ax.axis("off")
 
 
 def pass_network(nodes: list[dict], edges: list[dict], title: str, out_dir: Path) -> str:
-    """nodes: {name, x, y, passes}; edges: {a, b, passes} (a and b are node names)."""
+    """nodes: {name, x, y, passes}; edges: {a, b, passes}."""
     fig, ax = plt.subplots(figsize=(10, 7))
     _pitch(ax)
     pos = {n["name"]: (n["x"], n["y"]) for n in nodes}

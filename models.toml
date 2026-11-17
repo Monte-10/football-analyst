@@ -1,31 +1,23 @@
-# Model profiles. They all speak the OpenAI-compatible "chat completions" protocol, so switching
-# models means switching profiles: football-analyst ask --profile deepseek "..."
-#
-# api_key_env: name of the environment variable holding the key (never the key itself).
-# price_*_per_mtok: dollars per million tokens, to compute the cost per question in phase 3.
-# Fill them in from the provider's pricing page on the day you measure.
+# Prices are USD per million tokens; fill them in from the provider's page when measuring.
 
 default = "local"
 
 [profiles.local-fast]
 base_url = "http://localhost:11434/v1"
-model = "qwen3-8b-16k"  # see ollama/qwen3-8b-16k.Modelfile
+model = "qwen3-8b-16k"
 context_window = 16384
 api_key_env = ""
 price_in_per_mtok = 0.0
 price_out_per_mtok = 0.0
-# No reasoning step: ~40% faster, but in the first test it swapped the metric it was asked for.
+# ~40% faster, but less accurate in the first test.
 extra_body = { reasoning_effort = "none" }
 
 [profiles.local]
-# With reasoning (qwen3's default): slower, got the first question right.
-# Qwen recommends temperature 0.6 / top_p 0.95 when reasoning: with 0, on one question the model
-# got stuck copying the schema in a loop until the timeout. Cost: answers vary between runs, so
-# the evaluations must repeat each question and measure the success rate.
+# Qwen's recommended sampling when reasoning: with temperature 0 it looped until the timeout.
 temperature = 0.6
 extra_body = { top_p = 0.95 }
 base_url = "http://localhost:11434/v1"
-model = "qwen3-8b-16k"  # see ollama/qwen3-8b-16k.Modelfile
+model = "qwen3-8b-16k"
 context_window = 16384
 api_key_env = ""
 price_in_per_mtok = 0.0
@@ -39,7 +31,7 @@ price_in_per_mtok = 0.0
 price_out_per_mtok = 0.0
 
 [profiles.claude-haiku]
-# Anthropic's OpenAI-compatible endpoint (to be tried in phase 4).
+# Untested: Anthropic's OpenAI-compatible endpoint.
 base_url = "https://api.anthropic.com/v1"
 model = "claude-haiku-5-5"
 api_key_env = "ANTHROPIC_API_KEY"

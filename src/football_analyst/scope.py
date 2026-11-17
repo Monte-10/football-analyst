@@ -1,9 +1,4 @@
-"""Scope guardrail: detect questions about data we do not have BEFORE calling the model.
-
-It is deterministic (regular expressions), costs nothing and takes no time, and does not depend
-on the model behaving. It only blocks clear cases; anything doubtful goes to the agent, which also
-knows the scope. It understands English and Spanish questions.
-"""
+"""Rejects questions about other seasons or competitions without calling the model."""
 
 from __future__ import annotations
 
@@ -13,7 +8,6 @@ import unicodedata
 SEASON_YEARS = {2015, 2016}
 SEASON_SHORT = {"15/16", "2015/16", "2015/2016", "15-16", "2015-16"}
 
-# Competitions we do NOT have (lowercase, no accents), in English and Spanish.
 OTHER_COMPETITIONS = {
     "premier": "the Premier League",
     "bundesliga": "the Bundesliga",
@@ -41,7 +35,6 @@ def _norm(text: str) -> str:
 
 
 def check_scope(question: str) -> str | None:
-    """Return the reason if the question is clearly outside the data; otherwise None."""
     q = _norm(question).replace("'", "")
     for span in re.findall(r"\b(?:19|20)?\d{2}\s*[/-]\s*(?:19|20)?\d{2}\b", q):
         compact = re.sub(r"\s+", "", span)

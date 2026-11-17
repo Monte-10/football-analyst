@@ -1,13 +1,6 @@
--- Data model built from StatsBomb Open Data.
--- The raw JSON is read with read_json; nested columns are kept as JSON and flattened here.
--- The {..._glob} placeholders are filled in by football_analyst/ingest/statsbomb.py.
--- The COMMENT ON statements describe the schema to the agent: write them with the agent in mind.
---
--- Order: raw (temporary) -> real clock -> base tables -> metrics layer.
--- Metrics layer rule: aggregate each source SEPARATELY and join afterwards; never join detail
--- tables to each other before aggregating (otherwise rows multiply: fan-out).
+-- Metrics aggregate each source before joining: joining detail tables first multiplies rows.
 
--- =============================================================== raw
+-- {*_glob} placeholders are filled in by ingest/statsbomb.py.
 CREATE OR REPLACE TABLE matches AS
 SELECT
     match_id,
@@ -51,12 +44,7 @@ SELECT match_id, team_name, p
 FROM teams
 WHERE match_id IN (SELECT match_id FROM matches);
 
--- =============================================================== real clock
--- StatsBomb's clock goes back to 45:00 when the second half starts, even if the first half
--- lasted until 47:xx (stoppage time): a shot at 46:00 of the first half and a substitution at
--- 46:00 of the second would have the same time. To order events and measure overlaps we use
--- ELAPSED TIME:
---   t = minute within the period + real length of the previous periods.
+-- t = elapsed minutes: StatsBomb's clock restarts at 45:00 even after first-half stoppage time.
 CREATE OR REPLACE TEMP TABLE match_periods AS
 WITH d AS (
     SELECT
@@ -85,7 +73,6 @@ SELECT
 FROM events_raw e
 LEFT JOIN match_periods p USING (match_id, period);
 
--- =============================================================== base tables
 CREATE OR REPLACE TABLE players AS
 SELECT
     (p ->> 'player_id')::INTEGER                                      AS player_id,
@@ -180,7 +167,7 @@ SELECT
 FROM ev
 WHERE (type ->> 'name') = 'Shot';
 
--- xa: xG of the shot the pass led to (0 if the pass did not end in a shot).
+-- xa: xG of the shot the pass led to.
 CREATE OR REPLACE TABLE passes AS
 SELECT
     e.match_id,
@@ -204,7 +191,7 @@ FROM ev e
 LEFT JOIN shots s ON s.key_pass_id = e.id
 WHERE (e.type ->> 'name') = 'Pass';
 
--- Own goals: StatsBomb creates an 'Own Goal For' event for the team that benefits.
+-- Own goals come as 'Own Goal For' events for the team that benefits.
 CREATE OR REPLACE TABLE goals AS
 SELECT match_id, team, player_id, t, minute, false AS own_goal, shot_type = 'Penalty' AS penalty
 FROM shots WHERE is_goal
@@ -212,7 +199,6 @@ UNION ALL
 SELECT match_id, team ->> 'name', NULL, t, minute, true, false
 FROM ev WHERE (type ->> 'name') = 'Own Goal For';
 
--- =============================================================== metrics layer: teams
 CREATE OR REPLACE TABLE team_matches AS
 WITH sides AS (
     SELECT match_id, match_date, matchweek, home_team AS team, away_team AS opponent, true AS home
@@ -240,9 +226,7 @@ LEFT JOIN g ga ON ga.match_id = s.match_id AND ga.team = s.opponent
 LEFT JOIN x xf ON xf.match_id = s.match_id AND xf.team = s.team
 LEFT JOIN x xa ON xa.match_id = s.match_id AND xa.team = s.opponent;
 
--- La Liga tiebreak: 1) points; among teams level on points, 2) points and 3) goal difference in
--- the matches between them (a "mini-league", works for ties of 2 or more teams);
--- then 4) overall goal difference and 5) goals scored.
+-- La Liga tiebreak: head-to-head points and goal difference among tied teams, then overall.
 CREATE OR REPLACE TABLE team_season AS
 WITH base AS (
     SELECT
@@ -284,7 +268,6 @@ SELECT
 FROM base
 LEFT JOIN h2h USING (team);
 
--- =============================================================== metrics layer: players
 CREATE OR REPLACE TABLE player_match AS
 WITH sh AS (
     SELECT match_id, player_id,
@@ -350,7 +333,7 @@ SELECT
 FROM player_match
 GROUP BY player_id, team;
 
--- Form: window over the player's last 5 matches PLAYED, compared with their season.
+-- Form window: last 5 matches played, not last 5 matchweeks.
 CREATE OR REPLACE TABLE player_form AS
 WITH w AS (
     SELECT
@@ -377,7 +360,6 @@ SELECT
 FROM w
 JOIN player_season s ON s.player_id = w.player_id AND s.team = w.team;
 
--- =============================================================== metrics layer: chemistry
 CREATE OR REPLACE TABLE pass_pairs AS
 SELECT
     p.team,
@@ -395,8 +377,7 @@ JOIN players pr ON pr.player_id = p.recipient_id
 WHERE p.completed AND p.recipient_id IS NOT NULL
 GROUP BY ALL;
 
--- For each pair of teammates: the stretches where both are on the pitch and what happened then.
--- Each overlap stretch has its own id and is aggregated separately before joining (no fan-out).
+-- Each overlap stretch is aggregated on its own before joining, to avoid fan-out.
 CREATE OR REPLACE TABLE pair_on_pitch AS
 WITH seg AS (
     SELECT
@@ -460,7 +441,7 @@ JOIN players pb ON pb.player_id = agg.player_b_id
 LEFT JOIN player_season sa ON sa.player_id = agg.player_a_id AND sa.team = agg.team
 LEFT JOIN player_season sb ON sb.player_id = agg.player_b_id AND sb.team = agg.team;
 
--- =============================================================== descriptions for the agent
+-- The agent reads these as its schema description.
 COMMENT ON TABLE matches IS 'One match per row. Final score and matchweek.';
 COMMENT ON TABLE players IS 'One player per row. player_name is the well-known short name (e.g. Lionel Messi); full_name is the full name.';
 COMMENT ON TABLE player_appearances IS 'One row per player and match played: team, whether they started, starting position and minutes played.';

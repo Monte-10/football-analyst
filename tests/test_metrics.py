@@ -1,8 +1,3 @@
-"""The metrics layer against reality (La Liga 2015/16) and against invariants.
-
-They need the real database (`football-analyst ingest`); if it does not exist, they are skipped.
-"""
-
 from pathlib import Path
 
 import duckdb
@@ -23,9 +18,8 @@ def one(con, sql, *params):
     return con.execute(sql, list(params)).fetchall()[0][0]
 
 
-# ------------------------------------------------------------------ real-world facts
 def test_every_match_goals_add_up_to_the_final_score(con):
-    # Includes own goals: without them, this test fails.
+    # Own goals included: without them this fails.
     wrong = one(
         con,
         """
@@ -57,8 +51,7 @@ REAL_TABLE_2015_16 = [
 
 
 def test_full_table_order_uses_la_liga_head_to_head_tiebreak(con):
-    # Las Palmas-Valencia (44), Espanyol-Eibar (43) and Granada-Sporting (39) are level on points
-    # and are ordered by head-to-head, not by overall goal difference.
+    # Teams level on points are ordered by head-to-head, not goal difference.
     order = [r[0] for r in con.execute("SELECT team FROM team_season ORDER BY position").fetchall()]
     assert order == REAL_TABLE_2015_16
 
@@ -70,20 +63,17 @@ def test_top_scorers(con, name, goals):
     assert one(con, "SELECT goals FROM player_season WHERE player_name = ?", name) == goals
 
 
-# ------------------------------------------------------------------ invariants
 def test_metric_layer_does_not_multiply_rows(con):
-    # With fan-out, the aggregated totals would not match the detail tables.
     assert one(con, "SELECT sum(goals) FROM player_season") == one(
         con, "SELECT count(*) FROM shots WHERE is_goal"
     )
     assisted_xg = one(con, "SELECT sum(xg) FROM shots WHERE key_pass_id IS NOT NULL")
     assert one(con, "SELECT sum(xa) FROM passes") == pytest.approx(assisted_xg, abs=1e-6)
-    # player_season rounds each row to 2 decimals: the sum may drift slightly.
+    # player_season rounds each row.
     assert one(con, "SELECT sum(xa) FROM player_season") == pytest.approx(assisted_xg, abs=1.0)
 
 
 def test_minutes_are_within_match_length(con):
-    # Nobody plays longer than the real match length (max ~100 min with stoppage time).
     assert one(con, "SELECT max(minutes) FROM player_appearances") <= 105
     assert one(con, "SELECT min(minutes) FROM player_appearances") >= 0
 

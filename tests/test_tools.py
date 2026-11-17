@@ -1,5 +1,3 @@
-"""High-level tools against the real database (skipped if it does not exist)."""
-
 from pathlib import Path
 
 import pytest
@@ -49,7 +47,6 @@ def test_pair_chemistry_always_returns_context(ctx):
     assert r["rows"][0][:2] == ["Diego Godín", "Stefan Savić"]
     assert "minutes_together" in r["columns"]
     assert "SMALL SAMPLE WARNING" in " ".join(r["notes"])
-    # The summary separates the answer (best pair) from the context (most used pair).
     s = r["summary"]
     assert s["best_pair"] == "Diego Godín – Stefan Savić"
     assert s["best_pair_goals_against"] == 0 and s["best_pair_small_sample"] is True

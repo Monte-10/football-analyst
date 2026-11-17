@@ -1,14 +1,3 @@
-"""Download StatsBomb Open Data and load it into DuckDB.
-
-StatsBomb publishes its open data as JSON files on GitHub:
-  data/matches/{competition_id}/{season_id}.json  -> a season's matches
-  data/events/{match_id}.json                     -> every event (pass, shot...) of a match
-  data/lineups/{match_id}.json                    -> lineups, with minutes in each position
-
-The raw files are stored in data/raw/statsbomb/ (outside git) and then loaded into DuckDB with
-SQL (see sql/statsbomb_model.sql). License: StatsBomb must be credited as the data source.
-"""
-
 from __future__ import annotations
 
 import json
@@ -23,7 +12,6 @@ SQL_MODEL = Path(__file__).resolve().parents[1] / "sql" / "statsbomb_model.sql"
 
 
 def _download(client: httpx.Client, url: str, dest: Path) -> bool:
-    """Download url into dest unless it already exists. Return True if something was downloaded."""
     if dest.exists() and dest.stat().st_size > 0:
         return False
     resp = client.get(url)
@@ -31,12 +19,11 @@ def _download(client: httpx.Client, url: str, dest: Path) -> bool:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(".part")
     tmp.write_bytes(resp.content)
-    tmp.rename(dest)  # atomic write: never a half-written JSON
+    tmp.rename(dest)  # atomic: never a half-written file
     return True
 
 
 def download(competition_id: int, season_id: int, raw_dir: Path, workers: int = 6) -> list[int]:
-    """Download a season's matches, events and lineups. Return the match ids."""
     raw_dir = raw_dir / "statsbomb"
     matches_file = raw_dir / "matches" / f"{competition_id}_{season_id}.json"
     with httpx.Client(timeout=60, follow_redirects=True) as client:
@@ -55,7 +42,6 @@ def download(competition_id: int, season_id: int, raw_dir: Path, workers: int = 
 
 
 def load(db_path: Path, raw_dir: Path, competition_id: int, season_id: int) -> None:
-    """(Re)create the DuckDB tables from the raw JSON files."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     sb = raw_dir / "statsbomb"
     params = {

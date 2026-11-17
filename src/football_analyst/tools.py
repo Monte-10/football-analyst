@@ -1,15 +1,4 @@
-"""Agent tools.
-
-Two levels:
-- HIGH LEVEL (rank_players, player_form, pair_chemistry, compare_players, pass_network,
-  team_table): bounded arguments (closed lists of metrics and positions), queries written and
-  tested by us, and they ALWAYS return the context the answer needs (minutes, small-sample
-  warnings) plus a chart. The model only picks the tool and its arguments.
-- LOW LEVEL (describe_tables, run_sql, make_chart): plan B for questions that fit no tool.
-
-Lesson from phase 1: a small model does not mention data it did not ask for. If the tool always
-returns it, the model cannot forget it.
-"""
+"""High-level tools always return context and a chart; run_sql is the plan B."""
 
 from __future__ import annotations
 
@@ -24,7 +13,7 @@ from .db import QueryRejected, ReadOnlyDB
 
 
 class ToolError(Exception):
-    """An error sent back to the model as text so it can fix its call."""
+    """Sent back to the model so it can fix its call."""
 
 
 @dataclass
@@ -36,13 +25,13 @@ class ToolContext:
     _teams: list[str] | None = None
 
     def sql(self, sql: str, params: list | None = None) -> tuple[list[str], list[tuple]]:
-        """A query whose result the model sees (normal row limit). It is recorded in the trace."""
+        """Shown to the model and recorded in the trace."""
         res = self.db.query(sql, params)
         self.queries.append({"sql": res.sql, "params": params or [], **res.as_dict()})
         return res.columns, res.rows
 
     def lookup(self, sql: str, params: list | None = None) -> list[tuple]:
-        """Internal lookup (name resolution): no 50-row limit, never shown to the model."""
+        """Internal name lookup: no row limit, never shown to the model."""
         return self.db.query(sql, params, max_rows=5000).rows
 
     def teams(self) -> list[str]:
@@ -73,7 +62,6 @@ class Tool:
         }
 
 
-# ------------------------------------------------------------------ name resolution
 STOPWORDS = {"de", "del", "la", "el", "los", "las", "fc", "cf", "cd", "club", "ud", "rc", "sd"}
 TEAM_ALIASES = {
     "atleti": "Atlético Madrid",
@@ -123,8 +111,7 @@ def resolve_player(ctx: ToolContext, name: str) -> int:
     exact = [r for r in rows if key in (_norm(r[1]), _norm(r[2]))]
     if len(exact) == 1:
         return exact[0][0]
-    # Short name first (Luis Suárez); full name only if nothing matches (Isco's full name is
-    # "Francisco Román Alarcón Suárez" and he should not show up when searching "Suárez").
+    # Short name first: Isco's full name also contains 'Suárez'.
     found = [r for r in rows if wanted and wanted <= _tokens(r[1])]
     if not found:
         found = [r for r in rows if wanted and wanted <= _tokens(r[2])]
@@ -136,22 +123,20 @@ def resolve_player(ctx: ToolContext, name: str) -> int:
     raise ToolError(f"'{name}' is ambiguous. Candidates: {options}. Retry with the full name.")
 
 
-# ------------------------------------------------------------------ positions
 POSITION_GROUPS = ["center_back", "full_back", "midfielder", "forward", "goalkeeper"]
-POSITION_ALIASES = {  # Spanish names, in case a question or a model uses them
+POSITION_ALIASES = {
     "central": "center_back", "centrales": "center_back", "lateral": "full_back",
     "centrocampista": "midfielder", "delantero": "forward", "portero": "goalkeeper",
 }  # fmt: skip
 
 
 def position_group(position: str | None) -> str | None:
-    """Map a StatsBomb position (e.g. 'Left Center Back') to a group."""
     p = position or ""
     if p == "Goalkeeper":
         return "goalkeeper"
     if "Center Back" in p:
         return "center_back"
-    if p.endswith("Back"):  # Left/Right Back and Wing Backs
+    if p.endswith("Back"):
         return "full_back"
     if "Midfield" in p:
         return "midfielder"
@@ -176,9 +161,7 @@ def _table(columns: list[str], rows: list[tuple]) -> dict:
     return {"columns": columns, "rows": [list(r) for r in rows]}
 
 
-# ------------------------------------------------------------------ rank_players
-METRICS = {
-    # metric: (player_season column, label, is it a per-90 or percentage metric?)
+METRICS = {  # metric: (column, label, per-90 or %?)
     "goals": ("goals", "goals", False),
     "assists": ("assists", "assists", False),
     "xg": ("xg", "xG", False),
@@ -202,7 +185,7 @@ def rank_players(ctx: ToolContext, args: dict) -> dict:
     metric = args.get("metric")
     if metric not in METRICS:
         raise ToolError(f"Invalid metric '{metric}'. Use one of: {', '.join(METRICS)}")
-    column, label, rate = METRICS[metric]  # column comes from a closed list: safe in the SQL
+    column, label, rate = METRICS[metric]  # closed list: safe to put in the SQL
     top = max(1, min(int(args.get("top") or 10), 20))
     min_minutes = args.get("min_minutes")
     min_minutes = int(min_minutes) if min_minutes is not None else (900 if rate else 0)
@@ -238,7 +221,6 @@ def rank_players(ctx: ToolContext, args: dict) -> dict:
     return {**_table(cols, rows), "metric_label": label, "notes": notes, "chart": chart}
 
 
-# ------------------------------------------------------------------ player_form
 def player_form(ctx: ToolContext, args: dict) -> dict:
     matchweek = int(args.get("matchweek") or 38)
     notes = [
@@ -259,7 +241,7 @@ def player_form(ctx: ToolContext, args: dict) -> dict:
         )
         if not rows:
             raise ToolError("That player has no matches this season.")
-        upto = [r for r in rows if r[2] <= matchweek] or rows  # rows are in date order
+        upto = [r for r in rows if r[2] <= matchweek] or rows
         last = upto[-1]
         played = {r[2] for r in rows}
         missing = [w for w in range(1, max(played) + 1) if w not in played]
@@ -319,8 +301,7 @@ def player_form(ctx: ToolContext, args: dict) -> dict:
     return {**_table(cols, rows), "notes": notes, "chart": chart}
 
 
-# ------------------------------------------------------------------ pair_chemistry
-SMALL_SAMPLE_MIN = 900  # fewer than ~10 full matches together
+SMALL_SAMPLE_MIN = 900  # ~10 full matches
 
 
 def pair_chemistry(ctx: ToolContext, args: dict) -> dict:
@@ -360,7 +341,7 @@ def pair_chemistry(ctx: ToolContext, args: dict) -> dict:
     best, most_used = rows[0], max(rows, key=lambda r: r[3])
     metric_col = "xg_against_per90" if defensive else "xg_diff_per90"
     mi = cols.index(metric_col)
-    # The summary sets the order: first the answer to the question, then the context.
+    # Answer first, then context: flat notes made the model answer the wrong question.
     summary = {
         "best_pair": f"{best[0]} – {best[1]}",
         "best_pair_metric": {metric_col: best[mi]},
@@ -394,7 +375,6 @@ def pair_chemistry(ctx: ToolContext, args: dict) -> dict:
     return {**_table(cols, rows), "summary": summary, "notes": notes, "chart": chart}
 
 
-# ------------------------------------------------------------------ compare_players
 def compare_players(ctx: ToolContext, args: dict) -> dict:
     names = args.get("players") or []
     if not 2 <= len(names) <= 4:
@@ -433,7 +413,6 @@ def compare_players(ctx: ToolContext, args: dict) -> dict:
     return {**_table(cols, rows), "metric_labels": labels, "notes": notes, "chart": chart}
 
 
-# ------------------------------------------------------------------ pass_network
 def pass_network(ctx: ToolContext, args: dict) -> dict:
     team = resolve_team(ctx, args.get("team", ""))
     _, nodes = ctx.sql(
@@ -473,7 +452,6 @@ def pass_network(ctx: ToolContext, args: dict) -> dict:
     }
 
 
-# ------------------------------------------------------------------ team_table
 def team_table(ctx: ToolContext, args: dict) -> dict:
     cols, rows = ctx.sql(
         "SELECT position, team, points, wins, draws, losses, goals_for, goals_against, "
@@ -490,7 +468,6 @@ def team_table(ctx: ToolContext, args: dict) -> dict:
     }
 
 
-# ------------------------------------------------------------------ low level
 def describe_tables(ctx: ToolContext, args: dict) -> dict:
     names = args.get("tables") or []
     text = ctx.db.schema_description(only=names)
@@ -525,7 +502,6 @@ def make_chart(ctx: ToolContext, args: dict) -> dict:
     return {"chart": path, "bars": min(len(rows), 20)}
 
 
-# ------------------------------------------------------------------ registry
 def _obj(props: dict, required: list[str] | None = None) -> dict:
     return {"type": "object", "properties": props, "required": required or []}
 
@@ -637,7 +613,7 @@ TOOLS_BY_NAME = {t.name: t for t in TOOLS}
 
 
 def call_tool(ctx: ToolContext, name: str, args: dict) -> dict:
-    """Run a tool. Any failure goes back to the model as {'error': ...}."""
+    """Any failure goes back to the model as {'error': ...}."""
     if "_invalid_json" in args:
         return {"error": "The arguments were not valid JSON. Try again."}
     tool = TOOLS_BY_NAME.get(name)

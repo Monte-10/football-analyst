@@ -1,11 +1,4 @@
-"""Turn terminal text into a PNG image (for the screenshots in docs/PROGRESS.md).
-
-Usage:
-  uv run football-analyst ask "..." | uv run python scripts/terminal_png.py "Title" docs/img/x.png
-
-Colours: '$ ' = command (green), '--- ' = metadata (grey), lines with WARNING/Wrong (amber).
-Uses the DejaVu Sans Mono font bundled with matplotlib: nothing else to install.
-"""
+"""Usage: <command> | python scripts/terminal_png.py TITLE OUTPUT.png"""
 
 from __future__ import annotations
 

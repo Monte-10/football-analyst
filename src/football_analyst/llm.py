@@ -1,9 +1,4 @@
-"""A thin layer over the OpenAI-compatible "chat completions" protocol.
-
-Ollama (local), DeepSeek and Anthropic all accept this protocol, so a single client serves all
-of them. The agent only knows `LLM.chat(messages, tools) -> Reply`; it does not know which model
-is behind it. Switching models = switching profiles in models.toml.
-"""
+"""One OpenAI-compatible client for Ollama, DeepSeek and Anthropic."""
 
 from __future__ import annotations
 
@@ -27,9 +22,9 @@ class Profile:
     api_key_env: str = ""
     price_in_per_mtok: float = 0.0
     price_out_per_mtok: float = 0.0
-    extra_body: dict = field(default_factory=dict)  # provider-specific parameters
-    temperature: float = 0.0  # 0 = near-deterministic; qwen3 in reasoning mode needs ~0.6
-    context_window: int = 0  # tokens; 0 = unknown. Used to warn before the context is cut.
+    extra_body: dict = field(default_factory=dict)
+    temperature: float = 0.0  # qwen3 reasoning needs ~0.6: with 0 it can loop
+    context_window: int = 0  # 0 = unknown
 
 
 def load_profile(name: str | None = None, path: Path = MODELS_FILE) -> Profile:
@@ -53,7 +48,7 @@ class ToolCall:
 class Reply:
     content: str
     tool_calls: list[ToolCall]
-    raw_message: dict  # the message as is, to append it to the history
+    raw_message: dict
     input_tokens: int = 0
     output_tokens: int = 0
     latency_ms: float = 0.0
@@ -97,7 +92,7 @@ class LLM:
                 f"The model did not answer within {self.http.timeout.read:.0f} s "
                 f"({self.profile.model})."
             ) from exc
-        except httpx.HTTPError as exc:  # server down, 4xx/5xx from the API...
+        except httpx.HTTPError as exc:
             raise LLMError(f"Error calling model {self.profile.model}: {exc}") from exc
         latency_ms = (time.perf_counter() - start) * 1000
         data = resp.json()
