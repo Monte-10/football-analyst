@@ -11,13 +11,13 @@ _NUM = re.compile(r"(?<![\w.,])[-+]?\d+(?:[.,]\d+)*(?:\s?[kKmM]\b)?(?![\w])")
 _LIST_MARKER = re.compile(r"(?m)^\s*\d+[.)]\s+")
 
 
-def _interpretations(token: str) -> set[float]:
+def interpretations(token: str) -> set[float]:
     """'1.930' may be 1930 or 1.93; '0,42' is 0.42; '2k' is 2000."""
     token = token.lstrip("+").strip()
     suffix = re.search(r"\s?([kKmM])$", token)
     if suffix:
         factor = 1e3 if suffix.group(1) in "kK" else 1e6
-        return {v * factor for v in _interpretations(token[: suffix.start()])}
+        return {v * factor for v in interpretations(token[: suffix.start()])}
     out = set()
     if re.fullmatch(r"-?\d{1,3}(\.\d{3})+", token):  # 1.930, Spanish thousands
         out.add(float(token.replace(".", "")))
@@ -53,7 +53,7 @@ def numbers_in_data(obj) -> Iterable[float]:
         yield float(obj)
     elif isinstance(obj, str):
         for tok in _NUM.findall(obj):
-            yield from _interpretations(tok)
+            yield from interpretations(tok)
     elif isinstance(obj, dict):
         for v in obj.values():
             yield from numbers_in_data(v)
@@ -65,7 +65,7 @@ def numbers_in_data(obj) -> Iterable[float]:
 def _supported(token: str, evidence: set[float]) -> bool:
     d = _decimals(token)
     tol = 0.5 * 10 ** (-d) * _scale(token) + 1e-9  # "3.3k" allows ±50
-    for value in _interpretations(token):
+    for value in interpretations(token):
         if abs(value) in ALWAYS_OK:
             return True
         for ev in evidence:

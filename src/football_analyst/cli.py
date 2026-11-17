@@ -53,6 +53,42 @@ def cmd_ask(args: argparse.Namespace) -> None:
     print(f"--- Trace: {write_trace(ans)}")
 
 
+def cmd_eval(args: argparse.Namespace) -> None:
+    from . import evals
+    from .agent import Agent
+    from .db import ReadOnlyDB
+    from .llm import LLM, load_profile
+
+    questions = evals.load_questions()
+    if args.only:
+        wanted = set(args.only.split(","))
+        questions = [q for q in questions if q.id in wanted or q.category in wanted]
+    profile = load_profile(args.profile)
+    agent = Agent(LLM(profile), ReadOnlyDB(DB_PATH))
+    total = len(questions) * args.repeats
+    done = []
+
+    def progress(r: evals.Result) -> None:
+        done.append(r)
+        mark = "PASS" if r.passed else "FAIL"
+        reason = f"  {'; '.join(r.failures)}" if r.failures else ""
+        print(
+            f"[{len(done)}/{total}] {mark} {r.id} ({r.total_ms / 1000:.0f} s){reason}", flush=True
+        )
+
+    results = evals.run(agent, questions, args.repeats, on_result=progress)
+    report = evals.summarize(results, profile.name, profile.model, args.repeats)
+    print()
+    print(report)
+    print(f"--- Saved: {evals.save(results, report, Path('evals/results'), profile.name)}")
+
+
+def cmd_report(args: argparse.Namespace) -> None:
+    from .report import trace_report
+
+    print(trace_report(Path("traces")))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="football-analyst")
     sub = parser.add_subparsers(required=True)
@@ -70,6 +106,15 @@ def main() -> None:
     p = sub.add_parser("sql", help="Run a query with the agent's guardrails")
     p.add_argument("query")
     p.set_defaults(func=cmd_sql)
+
+    p = sub.add_parser("eval", help="Run the question bank and score the answers")
+    p.add_argument("--profile", help="Profile from models.toml (default: local)")
+    p.add_argument("--repeats", type=int, default=1, help="Runs per question")
+    p.add_argument("--only", help="Comma-separated question ids or categories")
+    p.set_defaults(func=cmd_eval)
+
+    p = sub.add_parser("report", help="Summarise the traces")
+    p.set_defaults(func=cmd_report)
 
     args = parser.parse_args()
     args.func(args)

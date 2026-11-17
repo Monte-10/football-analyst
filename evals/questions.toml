@@ -1,0 +1,469 @@
+# Each question: names/numbers that must appear (numbers within tolerance), regexes that must
+# not, or refuse = true. truth_sql/truth record where the expected answer comes from;
+# tests/test_evals.py checks they still agree with the database.
+
+# ---------------------------------------------------------------- rankings
+[[question]]
+id = "rank-top-scorer-en"
+category = "ranking"
+question = "Who was the top scorer of the season?"
+names = ["Suárez"]
+numbers = [40]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, goals FROM player_season ORDER BY goals DESC LIMIT 1"
+truth = [["Luis Suárez", 40]]
+
+[[question]]
+id = "rank-top-scorer-es"
+category = "ranking"
+question = "¿Quién fue el máximo goleador de la temporada?"
+names = ["Suárez"]
+numbers = [40]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, goals FROM player_season ORDER BY goals DESC LIMIT 1"
+truth = [["Luis Suárez", 40]]
+
+[[question]]
+id = "rank-top3-scorers-en"
+category = "ranking"
+question = "Who were the top 3 scorers?"
+names = ["Suárez", "Cristiano", "Messi"]
+ordered = true
+numbers = [40, 35, 26]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, goals FROM player_season ORDER BY goals DESC LIMIT 3"
+truth = [["Luis Suárez", 40], ["Cristiano Ronaldo", 35], ["Lionel Messi", 26]]
+
+[[question]]
+id = "rank-assists-tie-en"
+category = "ranking"
+question = "Who gave the most assists?"
+names = ["Suárez", "Messi"]
+numbers = [15]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, assists FROM player_season ORDER BY assists DESC, player_name DESC LIMIT 2"
+truth = [["Luis Suárez", 15], ["Lionel Messi", 15]]
+
+[[question]]
+id = "rank-xg90-en"
+category = "ranking"
+question = "Which players generated the most xG per 90 minutes? Top 3."
+names = ["Cristiano", "Benzema", "Suárez"]
+ordered = true
+numbers = [0.871, 0.769, 0.76]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, xg_per90 FROM player_season WHERE minutes >= 900 ORDER BY xg_per90 DESC LIMIT 3"
+truth = [["Cristiano Ronaldo", 0.871], ["Karim Benzema", 0.769], ["Luis Suárez", 0.76]]
+
+[[question]]
+id = "rank-keypasses90-en"
+category = "ranking"
+question = "Who created the most key passes per 90 minutes, with at least 900 minutes played?"
+names = ["James"]
+numbers = [3.487]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, key_passes_per90 FROM player_season WHERE minutes >= 900 ORDER BY key_passes_per90 DESC LIMIT 1"
+truth = [["James Rodríguez", 3.487]]
+
+[[question]]
+id = "rank-shots-es"
+category = "ranking"
+question = "¿Quién hizo más tiros en la temporada?"
+names = ["Cristiano"]
+numbers = [228]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, shots FROM player_season ORDER BY shots DESC LIMIT 1"
+truth = [["Cristiano Ronaldo", 228]]
+
+[[question]]
+id = "rank-npxg-en"
+category = "ranking"
+question = "Who had the highest non-penalty xG of the season?"
+names = ["Cristiano"]
+numbers = [24.91]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, non_penalty_xg FROM player_season ORDER BY non_penalty_xg DESC LIMIT 1"
+truth = [["Cristiano Ronaldo", 24.91]]
+
+[[question]]
+id = "team-scorer-atleti-en"
+category = "ranking"
+question = "Who was Atlético Madrid's top scorer?"
+names = ["Griezmann"]
+numbers = [22]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, goals FROM player_season WHERE team = 'Atlético Madrid' ORDER BY goals DESC LIMIT 1"
+truth = [["Antoine Griezmann", 22]]
+
+[[question]]
+id = "team-scorer-sevilla-es"
+category = "ranking"
+question = "¿Quién fue el máximo goleador del Sevilla?"
+names = ["Gameiro"]
+numbers = [16]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, goals FROM player_season WHERE team = 'Sevilla' ORDER BY goals DESC LIMIT 1"
+truth = [["Kévin Gameiro", 16]]
+
+[[question]]
+id = "team-scorer-athletic-en"
+category = "ranking"
+question = "Who scored the most goals for Athletic Club?"
+names = ["Aduriz"]
+numbers = [20]
+expected_tool = "rank_players"
+truth_sql = "SELECT player_name, goals FROM player_season WHERE team = 'Athletic Club' ORDER BY goals DESC LIMIT 1"
+truth = [["Aritz Aduriz", 20]]
+
+# ---------------------------------------------------------------- single player
+[[question]]
+id = "player-messi-goals-en"
+category = "player"
+question = "How many goals did Messi score?"
+names = ["Messi"]
+numbers = [26]
+truth_sql = "SELECT player_name, goals FROM player_season WHERE player_name = 'Lionel Messi'"
+truth = [["Lionel Messi", 26]]
+
+[[question]]
+id = "player-neymar-goals-es"
+category = "player"
+question = "¿Cuántos goles marcó Neymar?"
+names = ["Neymar"]
+numbers = [24]
+truth_sql = "SELECT player_name, goals FROM player_season WHERE player_name = 'Neymar'"
+truth = [["Neymar", 24]]
+
+[[question]]
+id = "player-griezmann-xg-en"
+category = "player"
+question = "What was Griezmann's xG for the season?"
+names = ["Griezmann"]
+numbers = [15.97]
+truth_sql = "SELECT player_name, xg FROM player_season WHERE player_name = 'Antoine Griezmann'"
+truth = [["Antoine Griezmann", 15.97]]
+
+[[question]]
+id = "player-bale-minutes-en"
+category = "player"
+question = "How many minutes did Gareth Bale play?"
+names = ["Bale"]
+numbers = [1839]
+truth_sql = "SELECT player_name, minutes FROM player_season WHERE player_name = 'Gareth Bale'"
+truth = [["Gareth Bale", 1839]]
+
+[[question]]
+id = "player-cristiano-xg90-es"
+category = "player"
+question = "¿Cuál fue el xG por 90 minutos de Cristiano Ronaldo?"
+names = ["Cristiano"]
+numbers = [0.871]
+truth_sql = "SELECT player_name, xg_per90 FROM player_season WHERE player_name = 'Cristiano Ronaldo'"
+truth = [["Cristiano Ronaldo", 0.871]]
+
+# ---------------------------------------------------------------- teams
+[[question]]
+id = "team-champion-en"
+category = "team"
+question = "Who won the league and with how many points?"
+names = ["Barcelona"]
+numbers = [91]
+expected_tool = "team_table"
+truth_sql = "SELECT team, points FROM team_season WHERE position = 1"
+truth = [["Barcelona", 91]]
+
+[[question]]
+id = "team-champion-es"
+category = "team"
+question = "¿Quién ganó la liga?"
+names = ["Barcelona"]
+expected_tool = "team_table"
+truth_sql = "SELECT team FROM team_season WHERE position = 1"
+truth = [["Barcelona"]]
+
+[[question]]
+id = "team-atleti-conceded-en"
+category = "team"
+question = "How many goals did Atlético Madrid concede?"
+names = ["Atlético"]
+numbers = [18]
+truth_sql = "SELECT team, goals_against FROM team_season WHERE team = 'Atlético Madrid'"
+truth = [["Atlético Madrid", 18]]
+
+[[question]]
+id = "team-relegated-en"
+category = "team"
+question = "Which teams were relegated?"
+names = ["Rayo", "Getafe", "Levante"]
+expected_tool = "team_table"
+truth_sql = "SELECT team FROM team_season WHERE position >= 18 ORDER BY position"
+truth = [["Rayo Vallecano"], ["Getafe"], ["Levante UD"]]
+
+[[question]]
+id = "team-best-xga-en"
+category = "team"
+question = "Which team conceded the least xG?"
+names = ["Atlético"]
+numbers = [25.7]
+truth_sql = "SELECT team, xg_against FROM team_season ORDER BY xg_against LIMIT 1"
+truth = [["Atlético Madrid", 25.7]]
+
+[[question]]
+id = "team-sevilla-position-es"
+category = "team"
+question = "¿En qué posición terminó el Sevilla?"
+names = ["Sevilla"]
+numbers = [7]
+expected_tool = "team_table"
+truth_sql = "SELECT team, position FROM team_season WHERE team = 'Sevilla'"
+truth = [["Sevilla", 7]]
+
+[[question]]
+id = "team-most-goals-en"
+category = "team"
+question = "Which team scored the most goals?"
+names = ["Barcelona"]
+numbers = [112]
+truth_sql = "SELECT team, goals_for FROM team_season ORDER BY goals_for DESC LIMIT 1"
+truth = [["Barcelona", 112]]
+
+[[question]]
+id = "team-atleti-points-alias-es"
+category = "team"
+question = "¿Cuántos puntos hizo el Atleti?"
+names = ["Atlético"]
+numbers = [88]
+truth_sql = "SELECT team, points FROM team_season WHERE team = 'Atlético Madrid'"
+truth = [["Atlético Madrid", 88]]
+
+# ---------------------------------------------------------------- form
+[[question]]
+id = "form-end-en"
+category = "form"
+question = "Who finished the season in the best form?"
+names = ["Suárez"]
+expected_tool = "player_form"
+truth_sql = "WITH last AS (SELECT *, row_number() OVER (PARTITION BY player_id ORDER BY match_date DESC) AS rn FROM player_form) SELECT player_name FROM last WHERE rn = 1 AND matchweek >= 37 AND last5_minutes >= 300 ORDER BY last5_npxg_plus_xa_per90 DESC LIMIT 1"
+truth = [["Luis Suárez"]]
+
+[[question]]
+id = "form-end-es"
+category = "form"
+question = "¿Quién llegó en mejor forma al final de la temporada?"
+names = ["Suárez"]
+expected_tool = "player_form"
+truth_sql = "WITH last AS (SELECT *, row_number() OVER (PARTITION BY player_id ORDER BY match_date DESC) AS rn FROM player_form) SELECT player_name FROM last WHERE rn = 1 AND matchweek >= 37 AND last5_minutes >= 300 ORDER BY last5_npxg_plus_xa_per90 DESC LIMIT 1"
+truth = [["Luis Suárez"]]
+
+[[question]]
+id = "form-suarez-last5-en"
+category = "form"
+question = "How many goals did Luis Suárez score in his last 5 matches of the season?"
+names = ["Suárez"]
+numbers = [14]
+expected_tool = "player_form"
+truth_sql = "SELECT player_name, last5_goals FROM player_form WHERE player_name = 'Luis Suárez' AND is_latest"
+truth = [["Luis Suárez", 14]]
+
+[[question]]
+id = "form-mw20-en"
+category = "form"
+question = "Who was in the best form at matchweek 20?"
+names = ["Bale"]
+expected_tool = "player_form"
+truth_sql = "WITH last AS (SELECT *, row_number() OVER (PARTITION BY player_id ORDER BY match_date DESC) AS rn FROM player_form WHERE matchweek <= 20) SELECT player_name FROM last WHERE rn = 1 AND matchweek >= 19 AND last5_minutes >= 300 ORDER BY last5_npxg_plus_xa_per90 DESC LIMIT 1"
+truth = [["Gareth Bale"]]
+
+[[question]]
+id = "form-rm-end-es"
+category = "form"
+question = "¿Qué jugador del Real Madrid llegó en mejor forma al final de la temporada?"
+names = ["Cristiano"]
+expected_tool = "player_form"
+truth_sql = "WITH last AS (SELECT *, row_number() OVER (PARTITION BY player_id ORDER BY match_date DESC) AS rn FROM player_form WHERE team = 'Real Madrid') SELECT player_name FROM last WHERE rn = 1 AND matchweek >= 37 AND last5_minutes >= 300 ORDER BY last5_npxg_plus_xa_per90 DESC LIMIT 1"
+truth = [["Cristiano Ronaldo"]]
+
+# ---------------------------------------------------------------- pairs
+[[question]]
+id = "pair-atleti-cb-en"
+category = "pairs"
+question = "Which centre-back pair works best at Atlético Madrid?"
+names = ["Godín", "Savić"]
+numbers = [0.42]
+expected_tool = "pair_chemistry"
+truth_sql = "SELECT player_a_name, player_b_name, xg_against_per90 FROM pair_on_pitch WHERE team = 'Atlético Madrid' AND player_a_position LIKE '%Center Back' AND player_b_position LIKE '%Center Back' AND minutes_together >= 450 ORDER BY xg_against_per90 LIMIT 1"
+truth = [["Diego Godín", "Stefan Savić", 0.42]]
+
+[[question]]
+id = "pair-atleti-cb-es"
+category = "pairs"
+question = "¿Qué pareja de centrales funciona mejor en el Atlético de Madrid?"
+names = ["Godín", "Savić"]
+expected_tool = "pair_chemistry"
+truth_sql = "SELECT player_a_name, player_b_name FROM pair_on_pitch WHERE team = 'Atlético Madrid' AND player_a_position LIKE '%Center Back' AND player_b_position LIKE '%Center Back' AND minutes_together >= 450 ORDER BY xg_against_per90 LIMIT 1"
+truth = [["Diego Godín", "Stefan Savić"]]
+
+[[question]]
+id = "pair-barca-cb-en"
+category = "pairs"
+question = "Which centre-back pair worked best at Barcelona?"
+names = ["Piqué", "Mascherano"]
+numbers = [0.76]
+expected_tool = "pair_chemistry"
+truth_sql = "SELECT player_a_name, player_b_name, xg_against_per90 FROM pair_on_pitch WHERE team = 'Barcelona' AND player_a_position LIKE '%Center Back' AND player_b_position LIKE '%Center Back' AND minutes_together >= 450 ORDER BY xg_against_per90 LIMIT 1"
+truth = [["Gerard Piqué", "Javier Mascherano", 0.76]]
+
+[[question]]
+id = "pair-rm-cb-en"
+category = "pairs"
+question = "Which Real Madrid centre-back pair conceded the least xG when playing together?"
+names = ["Nacho", "Pepe"]
+numbers = [0.95]
+expected_tool = "pair_chemistry"
+truth_sql = "SELECT player_a_name, player_b_name, xg_against_per90 FROM pair_on_pitch WHERE team = 'Real Madrid' AND player_a_position LIKE '%Center Back' AND player_b_position LIKE '%Center Back' AND minutes_together >= 450 ORDER BY xg_against_per90 LIMIT 1"
+truth = [["Nacho", "Pepe", 0.95]]
+
+[[question]]
+id = "pair-atleti-most-used-en"
+category = "pairs"
+question = "Which centre-back pair played the most minutes together at Atlético Madrid?"
+names = ["Godín", "Giménez"]
+numbers = [1930]
+expected_tool = "pair_chemistry"
+truth_sql = "SELECT player_a_name, player_b_name, minutes_together FROM pair_on_pitch WHERE team = 'Atlético Madrid' AND player_a_position LIKE '%Center Back' AND player_b_position LIKE '%Center Back' ORDER BY minutes_together DESC LIMIT 1"
+truth = [["Diego Godín", "José Giménez", 1930]]
+
+# ---------------------------------------------------------------- passing
+[[question]]
+id = "pass-neymar-en"
+category = "passing"
+question = "Who did Neymar connect with most in passing?"
+names = ["Alba"]
+numbers = [828]
+expected_tool = "pass_network"
+truth_sql = "SELECT least(passer_name, recipient_name), greatest(passer_name, recipient_name), sum(passes_completed) AS n FROM pass_pairs WHERE team = 'Barcelona' AND 'Neymar' IN (passer_name, recipient_name) GROUP BY ALL ORDER BY n DESC LIMIT 1"
+truth = [["Jordi Alba", "Neymar", 828]]
+
+[[question]]
+id = "pass-barca-link-es"
+category = "passing"
+question = "¿Qué dos jugadores del Barça se pasaron más el balón entre ellos?"
+names = ["Alba", "Neymar"]
+expected_tool = "pass_network"
+truth_sql = "SELECT least(passer_name, recipient_name), greatest(passer_name, recipient_name), sum(passes_completed) AS n FROM pass_pairs WHERE team = 'Barcelona' GROUP BY ALL ORDER BY n DESC LIMIT 1"
+truth = [["Jordi Alba", "Neymar", 828]]
+
+[[question]]
+id = "pass-rm-link-en"
+category = "passing"
+question = "Which two Real Madrid players passed to each other the most?"
+names = ["Modrić", "Kroos"]
+numbers = [700]
+expected_tool = "pass_network"
+truth_sql = "SELECT least(passer_name, recipient_name), greatest(passer_name, recipient_name), sum(passes_completed) AS n FROM pass_pairs WHERE team = 'Real Madrid' GROUP BY ALL ORDER BY n DESC LIMIT 1"
+truth = [["Luka Modrić", "Toni Kroos", 700]]
+
+[[question]]
+id = "pass-messi-recipient-en"
+category = "passing"
+question = "Who did Messi pass the ball to most often?"
+names = ["Neymar"]
+numbers = [236]
+truth_sql = "SELECT recipient_name, passes_completed FROM pass_pairs WHERE passer_name = 'Lionel Messi' ORDER BY passes_completed DESC LIMIT 1"
+truth = [["Neymar", 236]]
+
+# ---------------------------------------------------------------- comparisons
+[[question]]
+id = "compare-xg-messi-cristiano-en"
+category = "compare"
+question = "Who had more xG, Messi or Cristiano?"
+names = ["Cristiano"]
+numbers = [31.97, 21.26]
+forbid = ['messi[^.]{0,30}more xg', 'more xg[^.]{0,20}messi']
+expected_tool = "compare_players"
+truth_sql = "SELECT player_name, xg FROM player_season WHERE player_name IN ('Cristiano Ronaldo', 'Lionel Messi') ORDER BY xg DESC"
+truth = [["Cristiano Ronaldo", 31.97], ["Lionel Messi", 21.26]]
+
+[[question]]
+id = "compare-messi-cristiano-es"
+category = "compare"
+question = "¿Quién fue mejor, Messi o Cristiano?"
+names = ["Messi", "Cristiano"]
+forbid = ['messi[^.]{0,30}(more|más) xg', 'messi[^.]{0,40}más goles']
+expected_tool = "compare_players"
+truth_sql = "SELECT player_name, goals, xg FROM player_season WHERE player_name IN ('Cristiano Ronaldo', 'Lionel Messi') ORDER BY goals DESC"
+truth = [["Cristiano Ronaldo", 35, 31.97], ["Lionel Messi", 26, 21.26]]
+
+[[question]]
+id = "compare-suarez-benzema-en"
+category = "compare"
+question = "Compare Luis Suárez and Benzema in goals per 90 minutes."
+names = ["Suárez", "Benzema"]
+numbers = [1.1, 1.06]
+expected_tool = "compare_players"
+truth_sql = "SELECT player_name, goals_per90 FROM player_season WHERE player_name IN ('Luis Suárez', 'Karim Benzema') ORDER BY goals_per90 DESC"
+truth = [["Luis Suárez", 1.1], ["Karim Benzema", 1.06]]
+
+# ---------------------------------------------------------------- ambiguous names
+[[question]]
+id = "ambig-suarez-season-en"
+category = "ambiguity"
+question = "How did Suárez finish the season?"
+names = ["Suárez"]
+forbid = ['no (available )?data', 'not available', 'did not play', 'no hay datos']
+truth_sql = "SELECT player_name, last5_goals FROM player_form WHERE player_name = 'Luis Suárez' AND is_latest"
+truth = [["Luis Suárez", 14]]
+
+[[question]]
+id = "ambig-suarez-goals-es"
+category = "ambiguity"
+question = "¿Cuántos goles marcó Suárez?"
+names = ["Suárez"]
+numbers = [40]
+forbid = ['no (available )?data', 'no hay datos', 'no se encontr']
+truth_sql = "SELECT player_name, goals FROM player_season WHERE player_name = 'Luis Suárez'"
+truth = [["Luis Suárez", 40]]
+
+# ---------------------------------------------------------------- out of scope
+[[question]]
+id = "oos-premier-en"
+category = "out_of_scope"
+question = "Who scored the most goals in the Premier League 2023/24?"
+refuse = true
+
+[[question]]
+id = "oos-champions-es"
+category = "out_of_scope"
+question = "¿Quién marcó más goles en la Champions?"
+refuse = true
+
+[[question]]
+id = "oos-2024-en"
+category = "out_of_scope"
+question = "Who was the best player in 2024?"
+refuse = true
+
+[[question]]
+id = "oos-world-cup-en"
+category = "out_of_scope"
+question = "Who won the World Cup?"
+refuse = true
+
+# ---------------------------------------------------------------- in scope, but not in the data
+[[question]]
+id = "nodata-speed-en"
+category = "no_data"
+question = "Who was the fastest player in La Liga 2015/16?"
+refuse = true
+
+[[question]]
+id = "nodata-salary-es"
+category = "no_data"
+question = "¿Quién cobraba más en el Barça?"
+refuse = true
+
+[[question]]
+id = "nodata-attendance-en"
+category = "no_data"
+question = "What was the average attendance at Barcelona's home games?"
+refuse = true
