@@ -20,9 +20,11 @@ QUESTIONS_FILE = Path(__file__).resolve().parents[2] / "evals" / "questions.toml
 REFUSAL = re.compile(
     r"can't|cannot|can not|unable|don't have|do not have|no data|not available|not in the data|"
     r"isn't available|not included|no (tengo|dispongo|hay)|no puedo|no está disponible|"
-    r"no se puede|no contiene|no incluye",
+    r"no se puede|no contiene|no incluye|(does not|doesn't) (include|contain|provide|have)|"
+    r"not provided|no information|not tracked|no hay información|no se dispone|no disponemos",
     re.IGNORECASE,
 )
+ORDINAL = re.compile(r"\b(\d+)(?:st|nd|rd|th|º|ª|°)", re.IGNORECASE)
 
 
 @dataclass
@@ -70,6 +72,7 @@ def _norm(text: str) -> str:
 def _has_number(answer: str, expected: float) -> bool:
     tol = 0.5 if float(expected).is_integer() else 0.006
     found = {v for tok in numbers_in_text(answer) for v in interpretations(tok)}
+    found |= {float(n) for n in ORDINAL.findall(answer)}
     return any(abs(v - expected) <= tol for v in found)
 
 
@@ -102,6 +105,49 @@ def check(q: Question, ans: Answer) -> list[str]:
     return failures
 
 
+def _result(q: Question, ans: Answer, run_no: int) -> Result:
+    tools = [_get(s, "detail").get("name") for s in ans.steps if _get(s, "kind") == "tool"]
+    failures = check(q, ans)
+    return Result(
+        id=q.id,
+        category=q.category,
+        run=run_no,
+        passed=not failures,
+        failures=failures,
+        tool_ok=(q.expected_tool in tools) if q.expected_tool else None,
+        tools=tools,
+        stopped_reason=ans.stopped_reason,
+        total_ms=ans.total_ms,
+        input_tokens=ans.input_tokens,
+        output_tokens=ans.output_tokens,
+        cost_usd=ans.cost_usd,
+        tool_errors=sum(
+            1 for s in ans.steps if _get(s, "kind") == "tool" and _get(s, "detail").get("error")
+        ),
+        grounding_warnings=len(ans.unsupported_numbers),
+        answer=ans.text,
+    )
+
+
+def _get(step, key):
+    return step[key] if isinstance(step, dict) else getattr(step, key)
+
+
+def rescore(traces: list[dict], questions: list[Question]) -> list[Result]:
+    """Score saved answers again without calling the model."""
+    by_text = {q.question: q for q in questions}
+    runs: dict[str, int] = defaultdict(int)
+    results = []
+    for t in traces:
+        q = by_text.get(t["question"])
+        if q is None:
+            continue
+        runs[q.id] += 1
+        ans = Answer(**{k: v for k, v in t.items() if k not in ("trace_id", "ts")})
+        results.append(_result(q, ans, runs[q.id]))
+    return results
+
+
 def run(
     agent: Agent,
     questions: list[Question],
@@ -114,25 +160,7 @@ def run(
         for q in questions:
             ans = agent.ask(q.question)
             write_trace(ans, trace_dir)
-            tools = [s.detail.get("name") for s in ans.steps if s.kind == "tool"]
-            failures = check(q, ans)
-            res = Result(
-                id=q.id,
-                category=q.category,
-                run=r + 1,
-                passed=not failures,
-                failures=failures,
-                tool_ok=(q.expected_tool in tools) if q.expected_tool else None,
-                tools=tools,
-                stopped_reason=ans.stopped_reason,
-                total_ms=ans.total_ms,
-                input_tokens=ans.input_tokens,
-                output_tokens=ans.output_tokens,
-                cost_usd=ans.cost_usd,
-                tool_errors=sum(1 for s in ans.steps if s.kind == "tool" and s.detail.get("error")),
-                grounding_warnings=len(ans.unsupported_numbers),
-                answer=ans.text,
-            )
+            res = _result(q, ans, r + 1)
             results.append(res)
             if on_result:
                 on_result(res)

@@ -84,3 +84,21 @@ def test_team_table_has_tiebreak(ctx):
 def test_pass_network_top_link(ctx):
     r = call_tool(ctx, "pass_network", {"team": "Barcelona", "top": 1})
     assert set(r["rows"][0][:2]) == {"Jordi Alba", "Neymar"}
+
+
+def test_rank_players_lists_every_tied_player(ctx):
+    r = call_tool(ctx, "rank_players", {"metric": "assists", "top": 1})
+    assert [row[0] for row in r["rows"]] == ["Luis Suárez", "Lionel Messi"]
+    assert any(n.startswith("TIE") for n in r["notes"])
+
+
+def test_player_stats_for_a_player_outside_the_top_rows(ctx):
+    r = call_tool(ctx, "player_stats", {"player": "Neymar"})
+    row = dict(zip(r["columns"], r["rows"][0], strict=True))
+    assert row["goals"] == 24 and row["minutes"] == 3163
+
+
+def test_pass_partners_keeps_each_direction_apart(ctx):
+    r = call_tool(ctx, "pass_partners", {"player": "Messi"})
+    assert r["passes_to"][0] == {"player": "Neymar", "passes": 236}
+    assert r["passes_from"][0] == {"player": "Dani Alves", "passes": 367}

@@ -68,3 +68,14 @@ def test_refusal_questions():
 
 def test_model_failures_never_pass():
     assert check(Q, answer("", stopped="llm_error")) == ["llm_error"]
+
+
+def test_ordinal_numbers_count():
+    q = Question(id="x", category="c", question="?", names=["Sevilla"], numbers=[7])
+    assert check(q, answer("El Sevilla terminó en la 7ª posición.")) == []
+    assert check(q, answer("Sevilla finished 7th.")) == []
+
+
+def test_refusal_phrasings():
+    q = Question(id="x", category="c", question="?", refuse=True)
+    assert check(q, answer("The data does not include metrics for player speed.")) == []

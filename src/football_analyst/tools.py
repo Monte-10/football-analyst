@@ -207,8 +207,15 @@ def rank_players(ctx: ToolContext, args: dict) -> dict:
         f"SELECT player_name, team, main_position AS position, minutes, {column} AS {column} "
         f"FROM player_season WHERE {' AND '.join(where)} "
         f"ORDER BY {column} DESC NULLS LAST, minutes DESC LIMIT ?",
-        params + [top],
+        params + [top + 20],
     )
+    cut = top
+    while cut < len(rows) and rows[cut][4] == rows[top - 1][4]:
+        cut += 1
+    if cut > top:
+        tied = ", ".join(r[0] for r in rows[top - 1 : cut])
+        notes.append(f"TIE: {tied} share {rows[top - 1][4]} {label}; all of them are listed.")
+    rows = rows[:cut]
     chart = ctx.chart(
         charts.bar_chart(
             [r[0] for r in rows],
@@ -413,6 +420,54 @@ def compare_players(ctx: ToolContext, args: dict) -> dict:
     return {**_table(cols, rows), "metric_labels": labels, "notes": notes, "chart": chart}
 
 
+def player_stats(ctx: ToolContext, args: dict) -> dict:
+    pid = resolve_player(ctx, args.get("player", ""))
+    cols, rows = ctx.sql(
+        "SELECT player_name, team, main_position AS position, matches_played, starts, minutes, "
+        "goals, non_penalty_goals, assists, shots, xg, non_penalty_xg, xa, key_passes, "
+        "pass_completion_pct, goals_per90, xg_per90, xa_per90, npxg_plus_xa_per90 "
+        "FROM player_season WHERE player_id = ?",
+        [pid],
+    )
+    _, ranks = ctx.sql(
+        "SELECT team, goals_rank FROM (SELECT player_id, team, rank() OVER (ORDER BY goals DESC) "
+        "AS goals_rank FROM player_season) WHERE player_id = ?",
+        [pid],
+    )
+    notes = ["Season totals and per-90 figures, La Liga 2015/16."]
+    for team, rank in ranks:
+        notes.append(f"Goals rank in the league ({team}): {rank}.")
+    if len(rows) > 1:
+        notes.append("Played for more than one team this season: one row per team.")
+    return {**_table(cols, rows), "notes": notes}
+
+
+def pass_partners(ctx: ToolContext, args: dict) -> dict:
+    pid = resolve_player(ctx, args.get("player", ""))
+    _, to_rows = ctx.sql(
+        "SELECT recipient_name, passes_completed FROM pass_pairs WHERE passer_id = ? "
+        "ORDER BY passes_completed DESC LIMIT 5",
+        [pid],
+    )
+    _, from_rows = ctx.sql(
+        "SELECT passer_name, passes_completed FROM pass_pairs WHERE recipient_id = ? "
+        "ORDER BY passes_completed DESC LIMIT 5",
+        [pid],
+    )
+    name = ctx.lookup("SELECT player_name FROM players WHERE player_id = ?", [pid])[0][0]
+    return {
+        "player": name,
+        "passes_to": [{"player": n, "passes": p} for n, p in to_rows],
+        "passes_from": [{"player": n, "passes": p} for n, p in from_rows],
+        "notes": [
+            (
+                f"passes_to = completed passes FROM {name} to each teammate; passes_from = "
+                f"completed passes TO {name}. Whole season."
+            )
+        ],
+    }
+
+
 def pass_network(ctx: ToolContext, args: dict) -> dict:
     team = resolve_team(ctx, args.get("team", ""))
     _, nodes = ctx.sql(
@@ -513,7 +568,8 @@ TOOLS: list[Tool] = [
     Tool(
         "rank_players",
         "Rank the season's players by a metric (totals or per 90). For 'who scored the most?', "
-        "'who generates the most xG per 90?', 'best assisters'...",
+        "'who generates the most xG per 90?', 'best assisters'... Not for questions about one "
+        "specific player (use player_stats) or two players (use compare_players).",
         _obj(
             {
                 "metric": {"type": "string", "enum": list(METRICS)},
@@ -562,6 +618,20 @@ TOOLS: list[Tool] = [
             ["team"],
         ),
         pair_chemistry,
+    ),
+    Tool(
+        "player_stats",
+        "Season stats of ONE player: goals, assists, minutes, xG, xA, per-90 figures and goals "
+        "rank. For 'how many goals did X score?', 'X's xG', 'how many minutes did X play?'.",
+        _obj({"player": {"type": "string"}}, ["player"]),
+        player_stats,
+    ),
+    Tool(
+        "pass_partners",
+        "Who a player passes to most, and who passes to them most (each direction separately). "
+        "For 'who did X pass to most?', 'who fed X the ball?'.",
+        _obj({"player": {"type": "string"}}, ["player"]),
+        pass_partners,
     ),
     Tool(
         "compare_players",

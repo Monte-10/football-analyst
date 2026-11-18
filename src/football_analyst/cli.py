@@ -83,6 +83,21 @@ def cmd_eval(args: argparse.Namespace) -> None:
     print(f"--- Saved: {evals.save(results, report, Path('evals/results'), profile.name)}")
 
 
+def cmd_rescore(args: argparse.Namespace) -> None:
+    from . import evals
+    from .report import load_traces
+
+    traces = [t for t in load_traces(Path("traces")) if t["ts"] >= args.since]
+    if args.until:
+        traces = [t for t in traces if t["ts"] < args.until]
+    results = evals.rescore(traces, evals.load_questions())
+    repeats = max((r.run for r in results), default=0)
+    label = f"{args.label} (rescored)"
+    report = evals.summarize(results, label, traces[0]["model"] if traces else "-", repeats)
+    print(report)
+    print(f"--- Saved: {evals.save(results, report, Path('evals/results'), args.label)}")
+
+
 def cmd_report(args: argparse.Namespace) -> None:
     from .report import trace_report
 
@@ -112,6 +127,12 @@ def main() -> None:
     p.add_argument("--repeats", type=int, default=1, help="Runs per question")
     p.add_argument("--only", help="Comma-separated question ids or categories")
     p.set_defaults(func=cmd_eval)
+
+    p = sub.add_parser("rescore", help="Score saved answers again, without calling the model")
+    p.add_argument("--since", required=True, help="ISO timestamp, e.g. 2026-11-17T17:00")
+    p.add_argument("--until", help="ISO timestamp (exclusive)")
+    p.add_argument("--label", default="local", help="Name for the saved report")
+    p.set_defaults(func=cmd_rescore)
 
     p = sub.add_parser("report", help="Summarise the traces")
     p.set_defaults(func=cmd_report)
