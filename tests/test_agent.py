@@ -98,6 +98,23 @@ def test_invented_number_triggers_one_correction(db, tmp_path):
     assert retry_msg["role"] == "user" and "42" in retry_msg["content"]
 
 
+def test_empty_reply_gets_one_nudge(db, tmp_path):
+    a, llm = agent(
+        db,
+        tmp_path,
+        [say(""), call("run_sql", sql="SELECT player, goals FROM goals"), say("40 goals.")],
+    )
+    ans = a.ask("How many goals did Suárez score?")
+    assert ans.text == "40 goals." and ans.stopped_reason == "answered"
+    assert "empty" in llm.seen[1][-1]["content"]
+
+
+def test_empty_reply_twice_is_a_controlled_result(db, tmp_path):
+    a, _ = agent(db, tmp_path, [say(""), say("<think>hmm</think>")])
+    ans = a.ask("How many goals did Suárez score?")
+    assert ans.stopped_reason == "empty" and ans.text
+
+
 def test_number_still_unsupported_after_retry_is_flagged(db, tmp_path):
     a, _ = agent(
         db,

@@ -454,15 +454,27 @@ def pass_partners(ctx: ToolContext, args: dict) -> dict:
         "ORDER BY passes_completed DESC LIMIT 5",
         [pid],
     )
+    _, both_rows = ctx.sql(
+        "SELECT CASE WHEN passer_id = ? THEN recipient_name ELSE passer_name END AS partner, "
+        "sum(passes_completed) AS passes FROM pass_pairs WHERE ? IN (passer_id, recipient_id) "
+        "GROUP BY ALL ORDER BY passes DESC LIMIT 5",
+        [pid, pid],
+    )
     name = ctx.lookup("SELECT player_name FROM players WHERE player_id = ?", [pid])[0][0]
     return {
         "player": name,
+        "summary": {
+            "top_connection": both_rows[0][0] if both_rows else None,
+            "top_connection_passes_both_ways": both_rows[0][1] if both_rows else None,
+        },
+        "connections": [{"player": n, "passes_both_ways": p} for n, p in both_rows],
         "passes_to": [{"player": n, "passes": p} for n, p in to_rows],
         "passes_from": [{"player": n, "passes": p} for n, p in from_rows],
         "notes": [
             (
-                f"passes_to = completed passes FROM {name} to each teammate; passes_from = "
-                f"completed passes TO {name}. Whole season."
+                f"connections = completed passes in both directions between {name} and each "
+                f"teammate (use it for 'connected/combined with'); passes_to = only FROM {name}; "
+                f"passes_from = only TO {name}. Whole season."
             )
         ],
     }
@@ -628,8 +640,8 @@ TOOLS: list[Tool] = [
     ),
     Tool(
         "pass_partners",
-        "Who a player passes to most, and who passes to them most (each direction separately). "
-        "For 'who did X pass to most?', 'who fed X the ball?'.",
+        "One player's passing partners: in both directions ('who did X connect with most?') "
+        "and each direction apart ('who did X pass to most?', 'who fed X the ball?').",
         _obj({"player": {"type": "string"}}, ["player"]),
         pass_partners,
     ),
@@ -642,7 +654,7 @@ TOOLS: list[Tool] = [
     Tool(
         "pass_network",
         "A team's passing network: who passes most with whom and each player's average "
-        "position. For 'passing chemistry', 'who does X connect with most?'.",
+        "position. For 'which two players of a team passed most between them?'.",
         _obj({"team": TEAM, "top": {"type": "integer"}}, ["team"]),
         pass_network,
     ),

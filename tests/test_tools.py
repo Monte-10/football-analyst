@@ -102,3 +102,9 @@ def test_pass_partners_keeps_each_direction_apart(ctx):
     r = call_tool(ctx, "pass_partners", {"player": "Messi"})
     assert r["passes_to"][0] == {"player": "Neymar", "passes": 236}
     assert r["passes_from"][0] == {"player": "Dani Alves", "passes": 367}
+
+
+def test_pass_partners_counts_both_directions_for_connections(ctx):
+    r = call_tool(ctx, "pass_partners", {"player": "Neymar"})
+    assert r["summary"]["top_connection"] == "Jordi Alba"
+    assert r["summary"]["top_connection_passes_both_ways"] == 828

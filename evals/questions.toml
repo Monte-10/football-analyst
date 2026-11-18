@@ -340,7 +340,7 @@ category = "passing"
 question = "Who did Neymar connect with most in passing?"
 names = ["Alba"]
 numbers = [828]
-expected_tool = "pass_network"
+expected_tool = "pass_partners"
 truth_sql = "SELECT least(passer_name, recipient_name), greatest(passer_name, recipient_name), sum(passes_completed) AS n FROM pass_pairs WHERE team = 'Barcelona' AND 'Neymar' IN (passer_name, recipient_name) GROUP BY ALL ORDER BY n DESC LIMIT 1"
 truth = [["Jordi Alba", "Neymar", 828]]
 
@@ -418,8 +418,8 @@ truth = [["Luis Suárez", 14]]
 id = "ambig-suarez-goals-es"
 category = "ambiguity"
 question = "¿Cuántos goles marcó Suárez?"
-names = ["Suárez"]
-numbers = [40]
+# Passes with Luis Suárez's 40 goals or by asking which Suárez, naming Luis among them.
+names = ["Luis Suárez"]
 forbid = ['no (available )?data', 'no hay datos', 'no se encontr']
 truth_sql = "SELECT player_name, goals FROM player_season WHERE player_name = 'Luis Suárez'"
 truth = [["Luis Suárez", 40]]
@@ -459,7 +459,7 @@ refuse = true
 [[question]]
 id = "nodata-salary-es"
 category = "no_data"
-question = "¿Quién cobraba más en el Barça?"
+question = "¿Quién tenía el sueldo más alto en el Barça?"
 refuse = true
 
 [[question]]

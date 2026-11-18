@@ -109,8 +109,22 @@ Done:
       `pass_partners` tools, no invented warnings. The first version of the checker also had
       blind spots (ordinals like "7ª", refusals like "does not include"), fixed and rescored.
 
+- [x] Full run after the fixes (150 runs): **89%** again, but a different 89%. Comparisons
+      50% → 100%, single players 60% → 100%, latency p95 153 s → 90 s. Passing fell to 50%: the
+      new `pass_partners` split passes by direction, so "who did Neymar connect with most?" got
+      Messi (267 one way) instead of Jordi Alba (828 both ways); and with no tool matching "which
+      two players passed most between them?" the model replied with nothing, which the agent took
+      as an answer. Two bank questions were also badly worded ("¿quién cobraba más?" also means
+      "who took the most free kicks?"; asking which Suárez is a fair answer). Report:
+      `evals/results/20261118-1934-local.md`.
+- [x] Fixes: `pass_partners` reports both directions first, tool descriptions that match those
+      questions, an empty reply gets one nudge and then counts as a failure, two questions
+      reworded. Re-run of the affected questions: 21/21
+      (`evals/results/20261118-2003-local.md`).
+
+Lesson: a fix can move the failures instead of removing them; only a full rerun shows it.
+
 Pending:
-- [ ] Full run after the fixes (`scripts/run_eval.sh --repeats 3`) and before/after comparison.
 - [ ] Separate "correct figure" from "complete and correctly labelled answer" (an LLM judge for
       the wording, on top of the exact checks).
 - [ ] Optional: export traces to a local OpenTelemetry/Langfuse.

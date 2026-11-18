@@ -15,7 +15,8 @@ Football is the excuse. The point is to show how to build an agent you can trust
   model running locally with Ollama (zero cost).
 
 Status: **phases 1 and 2 done**, phase 3 (evaluation) in progress: a 50-question bank with
-known answers; the baseline local model scores **89%**. See [PLAN.md](PLAN.md) and, with screenshots of each version,
+known answers, run 3 times each. The local model scores **89%** on the full run; the fixes it
+led to took the failing questions to 21/21. See [PLAN.md](PLAN.md) and, with screenshots of each version,
 [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## How it works
@@ -68,7 +69,7 @@ On the agent:
    a bar), a warning when the model's context is almost full, and model failures (timeouts)
    turned into a clear answer with a saved trace.
 
-Tests (`uv run pytest`, 75 in ~2 s, no model needed): guardrails, tools, the agent loop with a
+Tests (`uv run pytest`, 132 in ~3 s, no model needed): guardrails, tools, the agent loop with a
 fake scripted model, and the metrics against reality (scores of all 380 matches, the league table
 with its tiebreak, top scorers).
 

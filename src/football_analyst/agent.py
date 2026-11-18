@@ -67,7 +67,7 @@ class Answer:
     output_tokens: int = 0
     cost_usd: float = 0.0
     total_ms: float = 0.0
-    stopped_reason: str = "answered"  # answered | out_of_scope | max_steps | llm_error
+    stopped_reason: str = "answered"  # answered | out_of_scope | max_steps | llm_error | empty
 
 
 class Agent:
@@ -111,6 +111,7 @@ class Agent:
             {"role": "user", "content": question},
         ]
         grounding_retry_used = False
+        empty_retry_used = False
 
         for _ in range(MAX_STEPS):
             t0 = time.perf_counter()
@@ -171,6 +172,20 @@ class Agent:
                 continue
 
             text = strip_thinking(reply.content)
+            if not text:
+                if not empty_retry_used:
+                    empty_retry_used = True
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": "Your reply was empty. Call the tool that fits the "
+                            "question, or answer it.",
+                        }
+                    )
+                    continue
+                answer.stopped_reason = "empty"
+                answer.text = "I did not reach an answer: the model replied with nothing."
+                break
             missing = unsupported_numbers(text, evidence)
             answer.steps.append(Step("grounding", 0, {"unsupported": missing}))
             # One correction attempt; if numbers are still unsupported, flag them.

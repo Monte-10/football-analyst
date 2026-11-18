@@ -79,7 +79,7 @@ def _has_number(answer: str, expected: float) -> bool:
 def check(q: Question, ans: Answer) -> list[str]:
     """Return the failed checks (empty list = pass)."""
     text = ans.text or ""
-    if ans.stopped_reason in ("llm_error", "max_steps"):
+    if ans.stopped_reason in ("llm_error", "max_steps", "empty"):
         return [ans.stopped_reason]
     if q.refuse:
         refused = ans.stopped_reason == "out_of_scope" or REFUSAL.search(text)
@@ -183,7 +183,7 @@ def summarize(results: list[Result], profile: str, model: str, repeats: int) -> 
     cost = statistics.mean([r.cost_usd for r in results])
     with_tool_errors = sum(r.tool_errors > 0 for r in results)
     unsupported = sum(r.grounding_warnings > 0 for r in results)
-    model_failures = sum(r.stopped_reason in ("llm_error", "max_steps") for r in results)
+    model_failures = sum(r.stopped_reason in ("llm_error", "max_steps", "empty") for r in results)
 
     lines = [
         f"# Eval results · {profile} ({model})",
