@@ -14,8 +14,8 @@ Football is the excuse. The point is to show how to build an agent you can trust
 - **It is provider-agnostic**: the model is switched through configuration. By default, an open
   model running locally with Ollama (zero cost).
 
-Status: **phases 1 and 2 done** (data and metrics; agent with tools and guardrails). Next:
-evaluation. See [PLAN.md](PLAN.md) and, with screenshots of each version,
+Status: **phases 1 and 2 done**, phase 3 (evaluation) in progress: a 50-question bank with
+known answers; the baseline local model scores **89%**. See [PLAN.md](PLAN.md) and, with screenshots of each version,
 [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## How it works
@@ -84,6 +84,8 @@ uv run football-analyst ingest          # downloads ~1.1 GB and builds data/foot
 uv run football-analyst ask "Which centre-back pair works best at Atlético Madrid?"
 uv run football-analyst sql "SELECT * FROM player_season ORDER BY goals DESC LIMIT 5"
 uv run pytest
+scripts/run_eval.sh --repeats 3          # model evals: ~2 h locally; Ollama stops when done
+uv run football-analyst report          # summary of every trace
 ```
 
 The agent answers in the language of the question (English or Spanish).

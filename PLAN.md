@@ -88,20 +88,32 @@ Postponed:
 
 ## Phase 3: evaluation and observability
 
-- [ ] 40–50 questions in `evals/questions.yaml`, each with the expected answer computed with
-      hand-written SQL (not by the agent) and a check type: exact value with tolerance, ordered
-      top-N, set of names, or "must refuse". Mix: rankings, a specific player, a team, form,
-      pairs, ambiguous and out-of-scope questions. Both English and Spanish.
-- [ ] Repeat each question several times (temperature 0.6 makes answers vary) and report the
-      success rate, not a single pass/fail.
-- [ ] Separate "correct figure" from "complete and correctly labelled answer" (a judge for the
-      wording, besides exact checks on the figures).
-- [ ] `football-analyst eval --profile X`: runs them all and prints a table with success rate,
-      latency (p50/p95), tokens, cost and tool errors per question.
-- [ ] CI on GitHub Actions: unit tests on every push, and a subset of evals with a small model in
-      Ollama (or with recorded model replies, if Ollama in CI is too slow).
-- [ ] Traces: one JSONL line per question is already written to `traces/`. Add a report that
-      summarises them; optional: export them to a local OpenTelemetry/Langfuse.
+Done:
+- [x] 50 questions in `evals/questions.toml` (English and Spanish): rankings, single players,
+      teams, form, pairs, passing, comparisons, ambiguous names, out of scope and "not in the
+      data". Each has checks (names, ordered names, numbers with tolerance, forbidden claims or
+      "must refuse") and the hand-written SQL behind its expected answer; a test checks that
+      every expected answer still matches its SQL.
+- [x] `football-analyst eval --repeats N`: success rate by question and category, right tool
+      chosen, latency p50/p95, tokens, cost, tool errors and unsupported numbers.
+- [x] `football-analyst rescore`: score saved answers again without calling the model (to
+      recover an interrupted run, or to compare runs after improving the checker).
+- [x] `football-analyst report`: summary of every trace.
+- [x] `scripts/run_eval.sh`: keeps Ollama alive only for the run and stops it afterwards.
+- [x] CI on GitHub Actions: lint and the deterministic tests on every push. Model evals run
+      locally (about 2 hours on a MacBook M4) and their reports are committed.
+- [x] Baseline (qwen3 8B, 89 answers recovered from an interrupted run): **89%**. Strong on
+      pairs, form, teams, ambiguity and refusals (100%); weak on comparisons (50%), single
+      players (60%) and passing (75%). Report: `evals/results/20261118-0856-baseline-partial.md`.
+- [x] Fixes driven by those failures: ties listed in rankings, `player_stats` and
+      `pass_partners` tools, no invented warnings. The first version of the checker also had
+      blind spots (ordinals like "7ª", refusals like "does not include"), fixed and rescored.
+
+Pending:
+- [ ] Full run after the fixes (`scripts/run_eval.sh --repeats 3`) and before/after comparison.
+- [ ] Separate "correct figure" from "complete and correctly labelled answer" (an LLM judge for
+      the wording, on top of the exact checks).
+- [ ] Optional: export traces to a local OpenTelemetry/Langfuse.
 
 ## Phase 4: compare models and publish
 
