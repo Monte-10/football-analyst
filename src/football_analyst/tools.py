@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import charts
+from . import charts, scenarios
 from .db import QueryRejected, ReadOnlyDB
 
 
@@ -541,6 +541,48 @@ def team_table(ctx: ToolContext, args: dict) -> dict:
     }
 
 
+def best_xi(ctx: ToolContext, args: dict) -> dict:
+    try:
+        xi = scenarios.best_xi(
+            ctx.db,
+            args.get("criterion") or "balanced",
+            args.get("formation") or "4-3-3",
+            int(args.get("min_minutes") or 1500),
+        )
+    except scenarios.ScenarioError as exc:
+        raise ToolError(str(exc)) from exc
+    lineup = [
+        {
+            "role": s["role"],
+            "player": s["player"]["player_name"] if s["player"] else None,
+            "team": s["player"]["team"] if s["player"] else None,
+            "value": s["player"]["value"] if s["player"] else None,
+            "metric": s["metric"],
+            "alternatives": [a["player_name"] for a in s["alternatives"]],
+        }
+        for s in xi["slots"]
+    ]
+    return {"formation": xi["formation"], "lineup": lineup, "notes": xi["notes"]}
+
+
+def fit_with_player(ctx: ToolContext, args: dict) -> dict:
+    pid = resolve_player(ctx, args.get("player", ""))
+    positions = positions_in(ctx, args["position"]) if args.get("position") else None
+    try:
+        fit = scenarios.fit_with(ctx.db, pid, int(args.get("top") or 8), positions)
+    except scenarios.ScenarioError as exc:
+        raise ToolError(str(exc)) from exc
+    keep = ("player_name", "team", "position", "minutes", "fit_per90", "fit_share_pct")
+    return {
+        "around": fit["player"]["player_name"],
+        "candidates_from_other_teams": [{k: r[k] for k in keep} for r in fit["candidates"]],
+        "current_teammates_for_reference": [
+            {k: r[k] for k in keep} for r in fit["current_teammates"]
+        ],
+        "notes": fit["notes"],
+    }
+
+
 def describe_tables(ctx: ToolContext, args: dict) -> dict:
     names = args.get("tables") or []
     text = ctx.db.schema_description(only=names)
@@ -669,6 +711,32 @@ TOOLS: list[Tool] = [
         "Final La Liga 2015/16 table with goals and xG.",
         _obj({}),
         team_table,
+    ),
+    Tool(
+        "best_xi",
+        "What-if: the best XI of the season by one criterion and formation. criterion: balanced "
+        "(default: defenders by what the team concedes with them, attackers by npxG + xA), "
+        "goals, assists, xg, npxg_plus_xa_per90 or key_passes_per90. Leave criterion out unless "
+        "the question names one ('by goals' -> goals).",
+        _obj(
+            {
+                "criterion": {"type": "string", "enum": list(scenarios.CRITERIA)},
+                "formation": {"type": "string", "enum": list(scenarios.FORMATIONS)},
+                "min_minutes": {"type": "integer"},
+            }
+        ),
+        best_xi,
+    ),
+    Tool(
+        "fit_with_player",
+        "What-if: players from OTHER teams whose passing would suit a team built around one "
+        "player (they pass where he likes to receive). For 'who would fit next to Messi?'. "
+        "An estimate, not a prediction.",
+        _obj(
+            {"player": {"type": "string"}, "position": POSITION, "top": {"type": "integer"}},
+            ["player"],
+        ),
+        fit_with_player,
     ),
     Tool(
         "describe_tables",

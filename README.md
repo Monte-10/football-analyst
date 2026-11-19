@@ -13,12 +13,15 @@ Football is the excuse. The point is to show how to build an agent you can trust
 - **It is observable**: every question leaves a trace with steps, latency, tokens and cost.
 - **It is provider-agnostic**: the model is switched through configuration. By default, an open
   model running locally with Ollama (zero cost).
+- **It has a real UI**: a web app in English and Spanish for a coach or analyst: team and player
+  pages, comparisons, what-if scenarios (best XI, who fits around a player), a chat that shows
+  each agent step live, and an agent-quality dashboard.
 
-Status: **phases 1–3 done**. A 50-question bank with known answers, run 3 times each: the local
-model scores **89%** on the full run, and the fixes it led to took the failing questions to
+Status: **phases 1–4 done**. A 53-question bank with known answers, run 3 times each: the
+local model scores **89%** on the full run, and the fixes it led to took the failing questions to
 21/21. An LLM judge checks what exact checks cannot (labels, contradictions) and is itself
-measured against hand labels: 75%. Next: compare models and publish (phase 4). See
-[PLAN.md](PLAN.md) and, with screenshots of each version, [docs/PROGRESS.md](docs/PROGRESS.md).
+measured against hand labels: 75%. The web UI is in phase 4. Next: compare models and publish
+(phase 5). See [PLAN.md](PLAN.md) and, with screenshots of each version, [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## How it works
 
@@ -70,7 +73,7 @@ On the agent:
    a bar), a warning when the model's context is almost full, and model failures (timeouts)
    turned into a clear answer with a saved trace.
 
-Tests (`uv run pytest`, 138 in ~3 s, no model needed): guardrails, tools, the agent loop with a
+Tests (`uv run pytest`, 153 in ~3 s, no model needed): guardrails, tools, the web API, the agent loop with a
 fake scripted model, and the metrics against reality (scores of all 380 matches, the league table
 with its tiebreak, top scorers).
 
@@ -89,6 +92,8 @@ uv run pytest
 scripts/run_eval.sh --repeats 3          # model evals: ~2 h locally; Ollama stops when done
 uv run football-analyst report          # summary of every trace
 scripts/with_ollama.sh uv run football-analyst judge   # calibrate the LLM judge (~7 min)
+(cd web && npm ci && npm run build)      # build the web UI once (needs Node)
+scripts/serve.sh                         # web UI at http://localhost:8000; Ctrl-C stops Ollama too
 ```
 
 The agent answers in the language of the question (English or Spanish).

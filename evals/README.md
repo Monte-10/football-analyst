@@ -2,7 +2,7 @@
 
 | Path | What it is |
 |---|---|
-| `questions.toml` | The agent's question bank: 50 questions with known answers and exact checks |
+| `questions.toml` | The agent's question bank: 53 questions with known answers and exact checks |
 | `judge_cases.toml` | 21 real answers labelled good/bad by hand, to measure the LLM judge |
 | `results/agent/` | Agent runs: `scripts/run_eval.sh`, or `rescore` from saved traces |
 | `results/judge/` | Judge calibrations (`judge`) and judged runs (`judge --results ...`) |
@@ -17,6 +17,8 @@ UTC time of the run and end with the model profile.
 | [20261118-0856-baseline-partial](results/agent/20261118-0856-baseline-partial.md) | First run, interrupted: 89 answers rescored from traces | 89% |
 | [20261118-1934-local](results/agent/20261118-1934-local.md) | Full run after the first fixes, 50 × 3 | 89% |
 | [20261118-2003-local](results/agent/20261118-2003-local.md) | Only the 7 questions affected by the next fixes, × 3 | 21/21 |
+| [20261119-2158-local](results/agent/20261119-2158-local.md) | The 3 new what-if questions, × 3 | 6/9: with no criterion asked, the agent always chose "goals" |
+| [20261119-2204-local](results/agent/20261119-2204-local.md) | The 2 best-XI questions after making "balanced" the default, × 3 | 5/6 |
 
 ## Judge calibrations
 

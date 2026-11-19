@@ -322,3 +322,50 @@ export async function ask(question: string, onEvent: (e: AskEvent) => void, sign
     }
   }
 }
+
+export interface XiPlayer {
+  player_id: number;
+  player_name: string;
+  team: string;
+  position: string;
+  minutes: number;
+  value: number;
+}
+
+export interface BestXi {
+  formation: string;
+  criterion: string;
+  min_minutes: number;
+  slots: { role: string; x: number; y: number; metric: string; player: XiPlayer | null; alternatives: XiPlayer[] }[];
+  notes: string[];
+}
+
+export interface FitCandidate {
+  player_id: number;
+  player_name: string;
+  team: string;
+  position: string;
+  minutes: number;
+  fit_per90: number;
+  fit_share_pct: number;
+}
+
+export interface Fit {
+  player: { player_id: number; player_name: string; team: string };
+  zones: { zx: number; zy: number; share: number }[];
+  candidates: FitCandidate[];
+  current_teammates: FitCandidate[];
+  notes: string[];
+}
+
+export const useBestXi = (criterion: string, formation: string, minMinutes: number) =>
+  useQuery({
+    queryKey: ["best-xi", criterion, formation, minMinutes],
+    queryFn: () =>
+      get<BestXi>(`/api/scenarios/best-xi?${new URLSearchParams({ criterion, formation, min_minutes: String(minMinutes) })}`),
+  });
+export const useFit = (playerId: number, group: string) =>
+  useQuery({
+    queryKey: ["fit", playerId, group],
+    queryFn: () => get<Fit>(`/api/scenarios/fit?${new URLSearchParams({ player_id: String(playerId), group })}`),
+  });

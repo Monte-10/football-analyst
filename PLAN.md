@@ -1,6 +1,6 @@
 # Plan
 
-Four phases, roughly one weekend each. Rule: small and finished beats ambitious and half-done.
+Phases of roughly one weekend each. Rule: small and finished beats ambitious and half-done.
 Every phase ends with something that can be shown.
 
 Constraints: near-zero cost (local model with Ollama on a Mac, no paid server); paid APIs only to
@@ -83,8 +83,8 @@ data. Metric labels in the tool results mitigate it, but only evaluations with k
 will really measure it.
 
 Postponed:
-- [ ] Minimal web UI (Streamlit or Gradio) for the demo: decided in phase 4, when the demo is
-      recorded; the CLI is enough to develop and evaluate.
+- [x] Web UI: became a full phase of its own (phase 4), with FastAPI + React instead of a
+      Streamlit demo.
 
 ## Phase 3: evaluation and observability
 
@@ -142,12 +142,45 @@ What it says: a small local judge catches contradictions and invented facts, but
 labels (xG called goals, xA called key passes, swapped pass directions: 0 of 4). The second
 prompt did not help, and the same case flipped between runs, so the difference between prompts
 is within the noise; the simpler prompt stays. A local 8B judge is not reliable enough to grade
-the full run: that waits for a stronger judge, calibrated on the same cases (phase 4).
+the full run: that waits for a stronger judge, calibrated on the same cases (phase 5).
 
 Moved to "after the plan": exporting traces to OpenTelemetry/Langfuse (optional; the JSONL traces
 and `report` cover what the project needs).
 
-## Phase 4: compare models and publish
+## Phase 4: analyst web UI
+
+Goal: what a coach or analyst would open, not a chat box on top of a CLI.
+
+Done:
+- [x] FastAPI API (`football-analyst serve`): JSON for every screen, and the agent's answer
+      streamed step by step (server-sent events) so the UI shows each tool call live. One
+      question at a time (one local model); each UI question leaves a trace.
+- [x] React + TypeScript + Tailwind frontend (`web/`), light and dark themes, **English and
+      Spanish** with a language switch.
+- [x] Screens: season overview; league table; team (passing network on the pitch, xG trend,
+      centre-back pairs, players in form, squad); player (percentiles against the same position,
+      shot map, form, passing partners sent/received); comparison of 2–4 players; ask the
+      analyst (live steps, SQL behind the answer, number check, trace link); agent quality
+      (eval runs, per-question results, judge calibration, traces).
+- [x] What-if scenarios (screen, API and agent tools `best_xi` and `fit_with_player`):
+      - best XI by a stated criterion and formation, with the next two options per position;
+        goalkeepers (and defenders in "balanced") by the team's xG against with them on the
+        pitch, a new `player_on_pitch` table;
+      - "build around a player": where he receives the ball (6 × 4 zones) and who in other teams
+        passes most into those zones per 90. For Messi: Modrić, Kroos and Carvajal, while his
+        own Dani Alves still beats them all. Labelled as an estimate, not a prediction.
+- [x] Three what-if questions in the eval bank, the "fit" answer recomputed by an independent
+      SQL query. First run 6/9: asked for "the best XI" with no criterion, the agent always chose
+      "goals" (defenders picked for scoring 2–3 goals). With "balanced" as the stated default:
+      5/6, the one failure an incomplete list.
+- [x] `scripts/serve.sh` keeps Ollama alive only while the server runs; the data screens work
+      without the model.
+
+Pending:
+- [ ] Screenshots and a short screen recording for the README.
+- [ ] Translate positions and team names in the Spanish UI (they come from the data in English).
+
+## Phase 5: compare models and publish
 
 - [ ] Run the evals with: qwen3 8B with and without reasoning, another local model, and 1–2 paid
       APIs (DeepSeek, Claude Haiku) with the prepaid credit.
@@ -163,7 +196,7 @@ and `report` cover what the project needs).
 - [ ] Make the GitHub repository public. Before that: check the commit email and that nothing
       from `data/`, `traces/` or any key is pushed.
 
-## Phase 5 (possible): coach mode
+## Phase 6 (possible): coach mode
 
 Goal: ask like a coach, a sporting director or a president, and get the answer drawn on a pitch
 or in small, professional charts that can be shown to players or to a board. Start only after
@@ -179,7 +212,8 @@ blocks, fouls and "dribbled past" events.
 - [ ] **Passing sequences on the pitch**: a team's most repeated chains (A → B → C) over the
       season, drawn with arrows at their real locations, and stepped through move by move.
 - [ ] **Lineups on the pitch**: the real starting XI and formation of any match; "best XI of
-      matchweek N" with a per-position rating whose formula is always shown (it is an opinion).
+      matchweek N" (the season version exists since phase 4) with a per-position rating whose
+      formula is always shown (it is an opinion).
 - [ ] **Player style profiles**: dominant foot (share of passes by foot), ball-playing (pass
       completion, progressive passes, passes under pressure, long balls) and defending
       (pressures, tackles won %, aerials won %, interceptions, recoveries, dribbled past per

@@ -467,3 +467,48 @@ id = "nodata-attendance-en"
 category = "no_data"
 question = "What was the average attendance at Barcelona's home games?"
 refuse = true
+
+# ---------------------------------------------------------------- what if
+[[question]]
+id = "whatif-xi-goals-es"
+category = "what_if"
+question = "Por goles, ¿cuál sería el once ideal de la temporada?"
+names = ["Suárez", "Ronaldo", "Messi", "Oblak"]
+numbers = [40, 35, 26]
+expected_tool = "best_xi"
+truth_sql = "SELECT player_name, goals FROM player_season WHERE minutes >= 1500 ORDER BY goals DESC LIMIT 3"
+truth = [["Luis Suárez", 40], ["Cristiano Ronaldo", 35], ["Lionel Messi", 26]]
+
+[[question]]
+id = "whatif-xi-balanced-en"
+category = "what_if"
+question = "What would the best XI of the season be?"
+names = ["Oblak", "Godín"]
+expected_tool = "best_xi"
+truth_sql = "SELECT player_name, xg_against_per90 FROM player_on_pitch WHERE main_position = 'Goalkeeper' AND minutes >= 1500 ORDER BY xg_against_per90 LIMIT 1"
+truth = [["Jan Oblak", 0.65]]
+
+[[question]]
+id = "whatif-fit-messi-en"
+category = "what_if"
+question = "Which midfielders from other teams would fit best in a team built around Messi?"
+names = ["Modrić"]
+forbid = ['(dani )?alves[^.]{0,40}(would fit|candidate)']
+expected_tool = "fit_with_player"
+# Recomputed independently of scenarios.fit_with: Messi's reception zones (6 x 4), then passes into them.
+truth_sql = """
+WITH z AS (
+  SELECT least(floor(end_x / 20), 5) AS zx, least(floor(end_y / 20), 3) AS zy,
+         count(*) / sum(count(*)) OVER () AS w
+  FROM passes WHERE recipient_id = 5503 AND completed GROUP BY ALL
+), c AS (
+  SELECT p.player_id, p.team, sum(z.w) AS fit FROM passes p
+  JOIN z ON least(floor(p.end_x / 20), 5) = z.zx AND least(floor(p.end_y / 20), 3) = z.zy
+  WHERE p.completed AND p.team <> 'Barcelona' GROUP BY ALL
+)
+SELECT s.player_name, round(90 * c.fit / s.minutes, 2) AS fit_per90
+FROM c JOIN player_season s USING (player_id, team)
+WHERE s.minutes >= 900 AND s.main_position LIKE '%Midfield%'
+ORDER BY fit_per90 DESC LIMIT 1
+"""
+truth = [["Luka Modrić", 4.97]]

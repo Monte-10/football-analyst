@@ -108,3 +108,13 @@ def test_pass_partners_counts_both_directions_for_connections(ctx):
     r = call_tool(ctx, "pass_partners", {"player": "Neymar"})
     assert r["summary"]["top_connection"] == "Jordi Alba"
     assert r["summary"]["top_connection_passes_both_ways"] == 828
+
+
+def test_best_xi_tool_rejects_unknown_criteria(ctx):
+    assert "Invalid criterion" in call_tool(ctx, "best_xi", {"criterion": "height"})["error"]
+
+
+def test_fit_with_player_keeps_teammates_apart(ctx):
+    r = call_tool(ctx, "fit_with_player", {"player": "Messi", "top": 3})
+    assert all(c["team"] != "Barcelona" for c in r["candidates_from_other_teams"])
+    assert r["current_teammates_for_reference"][0]["player_name"] == "Dani Alves"

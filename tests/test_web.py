@@ -125,3 +125,23 @@ def test_quality_summarises_a_run(tmp_path):
     run = quality(tmp_path, tmp_path / "traces")["agent_runs"][0]
     assert run["passed"] == 5 and run["by_category"]["c"] == {"passed": 5, "total": 10}
     assert run["latency_p50_s"] < run["latency_p95_s"] == 10.0
+
+
+@needs_db
+def test_best_xi_by_goals(client):
+    xi = client.get("/api/scenarios/best-xi", params={"criterion": "goals"}).json()
+    by_role = {
+        s["role"]: s["player"]["player_name"] for s in xi["slots"] if s["role"] in ("CF", "GK")
+    }
+    assert by_role == {"CF": "Luis Suárez", "GK": "Jan Oblak"}
+    names = [s["player"]["player_id"] for s in xi["slots"]]
+    assert len(names) == len(set(names)) == 11
+    assert client.get("/api/scenarios/best-xi", params={"criterion": "height"}).status_code == 422
+
+
+@needs_db
+def test_fit_around_messi_excludes_his_team(client):
+    fit = client.get("/api/scenarios/fit", params={"player_id": 5503, "group": "midfielder"}).json()
+    assert fit["candidates"][0]["player_name"] == "Luka Modrić"
+    assert all(c["team"] != "Barcelona" for c in fit["candidates"])
+    assert abs(sum(z["share"] for z in fit["zones"]) - 1) < 0.01

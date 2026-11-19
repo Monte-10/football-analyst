@@ -20,6 +20,8 @@ from pydantic import BaseModel, Field
 from ..agent import Agent, Step, write_trace
 from ..db import ReadOnlyDB
 from ..llm import LLM, load_profile
+from ..scenarios import ScenarioError, best_xi, fit_with
+from ..tools import POSITION_GROUPS, position_group
 from . import data
 
 CHART_NAME = re.compile(r"^[\w.-]+\.png$")
@@ -95,6 +97,30 @@ def create_app(
         if not 2 <= len(parsed) <= 4:
             raise HTTPException(422, "Compare 2 to 4 players")
         return found(data.compare, db, parsed)
+
+    @app.get("/api/scenarios/best-xi")
+    def scenario_best_xi(
+        criterion: str = "balanced",
+        formation: str = "4-3-3",
+        min_minutes: int = Query(1500, ge=0, le=3500),
+    ) -> dict:
+        try:
+            return best_xi(db, criterion, formation, min_minutes)
+        except ScenarioError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/api/scenarios/fit")
+    def scenario_fit(player_id: int, group: str = "", top: int = Query(10, le=30)) -> dict:
+        if group and group not in POSITION_GROUPS:
+            raise HTTPException(422, f"group must be one of {POSITION_GROUPS}")
+        positions = None
+        if group:
+            rows = db.query("SELECT DISTINCT main_position FROM player_season", max_rows=200).rows
+            positions = [r[0] for r in rows if position_group(r[0]) == group]
+        try:
+            return fit_with(db, player_id, top, positions)
+        except ScenarioError as exc:
+            raise HTTPException(404, str(exc)) from exc
 
     @app.get("/api/quality")
     def quality() -> dict:

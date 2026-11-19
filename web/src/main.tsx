@@ -10,6 +10,7 @@ import { OverviewPage } from "./pages/Overview";
 import { PlayerPage } from "./pages/Player";
 import { PlayersPage } from "./pages/Players";
 import { QualityPage } from "./pages/Quality";
+import { ScenariosPage } from "./pages/Scenarios";
 import { TeamPage } from "./pages/Team";
 import { TeamsPage } from "./pages/Teams";
 import { LangProvider } from "./i18n";
@@ -31,6 +32,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="players" element={<PlayersPage />} />
             <Route path="players/:id" element={<PlayerPage />} />
             <Route path="compare" element={<ComparePage />} />
+            <Route path="scenarios" element={<ScenariosPage />} />
             <Route path="ask" element={<AskPage />} />
             <Route path="quality" element={<QualityPage />} />
           </Route>

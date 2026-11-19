@@ -441,6 +441,45 @@ JOIN players pb ON pb.player_id = agg.player_b_id
 LEFT JOIN player_season sa ON sa.player_id = agg.player_a_id AND sa.team = agg.team
 LEFT JOIN player_season sb ON sb.player_id = agg.player_b_id AND sb.team = agg.team;
 
+CREATE OR REPLACE TABLE player_on_pitch AS
+WITH sx AS (
+    SELECT st.match_id, st.team, st.player_id, st.from_minute,
+           sum(sh.xg) FILTER (sh.team = st.team)  AS xg_for,
+           sum(sh.xg) FILTER (sh.team <> st.team) AS xg_against
+    FROM player_stints st
+    JOIN shots sh ON sh.match_id = st.match_id AND sh.t >= st.from_minute AND sh.t < st.to_minute
+    GROUP BY ALL
+),
+gx AS (
+    SELECT st.match_id, st.team, st.player_id, st.from_minute,
+           count(*) FILTER (g.team = st.team)  AS goals_for,
+           count(*) FILTER (g.team <> st.team) AS goals_against
+    FROM player_stints st
+    JOIN goals g ON g.match_id = st.match_id AND g.t >= st.from_minute AND g.t < st.to_minute
+    GROUP BY ALL
+),
+agg AS (
+    SELECT st.team, st.player_id,
+           sum(st.to_minute - st.from_minute)  AS minutes,
+           coalesce(sum(gx.goals_for), 0)      AS goals_for,
+           coalesce(sum(gx.goals_against), 0)  AS goals_against,
+           coalesce(sum(sx.xg_for), 0)         AS xg_for,
+           coalesce(sum(sx.xg_against), 0)     AS xg_against
+    FROM player_stints st
+    LEFT JOIN sx USING (match_id, team, player_id, from_minute)
+    LEFT JOIN gx USING (match_id, team, player_id, from_minute)
+    GROUP BY ALL
+)
+SELECT agg.team, agg.player_id, p.player_name, s.main_position,
+       round(agg.minutes) AS minutes, agg.goals_for, agg.goals_against,
+       round(agg.xg_for, 2) AS xg_for, round(agg.xg_against, 2) AS xg_against,
+       round(90.0 * agg.goals_against / nullif(agg.minutes, 0), 2) AS goals_against_per90,
+       round(90.0 * agg.xg_against / nullif(agg.minutes, 0), 2)    AS xg_against_per90,
+       round(90.0 * (agg.xg_for - agg.xg_against) / nullif(agg.minutes, 0), 2) AS xg_diff_per90
+FROM agg
+JOIN players p ON p.player_id = agg.player_id
+LEFT JOIN player_season s ON s.player_id = agg.player_id AND s.team = agg.team;
+
 -- The agent reads these as its schema description.
 COMMENT ON TABLE matches IS 'One match per row. Final score and matchweek.';
 COMMENT ON TABLE players IS 'One player per row. player_name is the well-known short name (e.g. Lionel Messi); full_name is the full name.';
@@ -458,6 +497,7 @@ COMMENT ON TABLE player_season IS 'METRICS: one row per player and team for the 
 COMMENT ON TABLE player_form IS 'FORM METRICS: per player and match, a window over their last 5 matches played. is_latest = their last match of the season. form_vs_season > 0 = better than their average.';
 COMMENT ON TABLE pass_pairs IS 'CHEMISTRY METRICS: completed passes from passer to recipient (same team) over the season.';
 COMMENT ON TABLE pair_on_pitch IS 'CHEMISTRY METRICS: one row per pair of teammates: minutes on the pitch together and the team goals/xG for and against WHILE BOTH PLAY. For "which pair works best" filter by position and minutes_together (e.g. >= 450).';
+COMMENT ON TABLE player_on_pitch IS 'METRICS: one row per player and team: the TEAM''s goals and xG for and against while that player is on the pitch. The defensive measure for goalkeepers and defenders (xg_against_per90, lower is better).';
 COMMENT ON COLUMN player_appearances.minutes IS 'Minutes played in that match (stoppage time included).';
 COMMENT ON COLUMN player_appearances.position IS 'StatsBomb position when the player came on, e.g. Center Forward, Left Center Back, Goalkeeper.';
 COMMENT ON COLUMN shots.shot_type IS 'Open Play, Penalty, Free Kick or Corner.';

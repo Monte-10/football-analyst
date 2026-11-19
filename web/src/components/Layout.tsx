@@ -1,4 +1,4 @@
-import { Activity, BarChart3, GitCompareArrows, Languages, LayoutDashboard, MessageSquareText, Moon, Shield, Sun, Users } from "lucide-react";
+import { Activity, BarChart3, FlaskConical, GitCompareArrows, Languages, LayoutDashboard, MessageSquareText, Moon, Shield, Sun, Users } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useHealth } from "../api";
@@ -11,6 +11,7 @@ const NAV = [
   { to: "/teams", key: "teams", icon: Shield },
   { to: "/players", key: "players", icon: Users },
   { to: "/compare", key: "compare", icon: GitCompareArrows },
+  { to: "/scenarios", key: "scenarios", icon: FlaskConical },
   { to: "/ask", key: "ask", icon: MessageSquareText },
   { to: "/quality", key: "quality", icon: Activity },
 ] as const;
