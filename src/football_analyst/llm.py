@@ -25,6 +25,7 @@ class Profile:
     extra_body: dict = field(default_factory=dict)
     temperature: float = 0.0  # qwen3 reasoning needs ~0.6: with 0 it can loop
     context_window: int = 0  # 0 = unknown
+    timeout_s: float = 180.0
 
 
 def load_profile(name: str | None = None, path: Path = MODELS_FILE) -> Profile:
@@ -60,7 +61,7 @@ class LLMError(Exception):
 
 
 class LLM:
-    def __init__(self, profile: Profile, timeout_s: float = 180.0):
+    def __init__(self, profile: Profile, timeout_s: float | None = None):
         self.profile = profile
         headers = {}
         if profile.api_key_env:
@@ -68,7 +69,9 @@ class LLM:
             if not key:
                 raise SystemExit(f"Missing environment variable {profile.api_key_env}")
             headers["Authorization"] = f"Bearer {key}"
-        self.http = httpx.Client(base_url=profile.base_url, headers=headers, timeout=timeout_s)
+        self.http = httpx.Client(
+            base_url=profile.base_url, headers=headers, timeout=timeout_s or profile.timeout_s
+        )
 
     def cost_usd(self, input_tokens: int, output_tokens: int) -> float:
         p = self.profile

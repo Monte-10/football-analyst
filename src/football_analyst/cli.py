@@ -6,6 +6,8 @@ from pathlib import Path
 
 DB_PATH = Path(os.environ.get("FA_DB", "data/football.duckdb"))
 RAW_DIR = Path("data/raw")
+AGENT_RESULTS = Path("evals/results/agent")
+JUDGE_RESULTS = Path("evals/results/judge")
 
 
 def cmd_ingest(args: argparse.Namespace) -> None:
@@ -80,7 +82,7 @@ def cmd_eval(args: argparse.Namespace) -> None:
     report = evals.summarize(results, profile.name, profile.model, args.repeats)
     print()
     print(report)
-    print(f"--- Saved: {evals.save(results, report, Path('evals/results'), profile.name)}")
+    print(f"--- Saved: {evals.save(results, report, AGENT_RESULTS, profile.name)}")
 
 
 def cmd_rescore(args: argparse.Namespace) -> None:
@@ -95,7 +97,7 @@ def cmd_rescore(args: argparse.Namespace) -> None:
     label = f"{args.label} (rescored)"
     report = evals.summarize(results, label, traces[0]["model"] if traces else "-", repeats)
     print(report)
-    print(f"--- Saved: {evals.save(results, report, Path('evals/results'), args.label)}")
+    print(f"--- Saved: {evals.save(results, report, AGENT_RESULTS, args.label)}")
 
 
 def cmd_judge(args: argparse.Namespace) -> None:
@@ -131,7 +133,8 @@ def cmd_judge(args: argparse.Namespace) -> None:
         )
         report = judge.calibration_report(rows, profile.name, profile.model)
         stem = f"{stamp}-judge-calibration-{profile.name}"
-    out = Path("evals/results")
+    out = JUDGE_RESULTS
+    out.mkdir(parents=True, exist_ok=True)
     (out / f"{stem}.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
     (out / f"{stem}.md").write_text(report)
     print()

@@ -23,6 +23,18 @@ api_key_env = ""
 price_in_per_mtok = 0.0
 price_out_per_mtok = 0.0
 
+[profiles.local-14b]
+# Larger local model, tried as the LLM judge. Slower: hence the longer timeout.
+temperature = 0.6
+extra_body = { top_p = 0.95 }
+base_url = "http://localhost:11434/v1"
+model = "qwen3-14b-8k"
+context_window = 8192
+timeout_s = 420
+api_key_env = ""
+price_in_per_mtok = 0.0
+price_out_per_mtok = 0.0
+
 [profiles.deepseek]
 base_url = "https://api.deepseek.com/v1"
 model = "deepseek-chat"

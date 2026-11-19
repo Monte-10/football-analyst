@@ -104,7 +104,7 @@ Done:
       locally (about 2 hours on a MacBook M4) and their reports are committed.
 - [x] Baseline (qwen3 8B, 89 answers recovered from an interrupted run): **89%**. Strong on
       pairs, form, teams, ambiguity and refusals (100%); weak on comparisons (50%), single
-      players (60%) and passing (75%). Report: `evals/results/20261118-0856-baseline-partial.md`.
+      players (60%) and passing (75%). Report: `evals/results/agent/20261118-0856-baseline-partial.md`.
 - [x] Fixes driven by those failures: ties listed in rankings, `player_stats` and
       `pass_partners` tools, no invented warnings. The first version of the checker also had
       blind spots (ordinals like "7ª", refusals like "does not include"), fixed and rescored.
@@ -116,11 +116,11 @@ Done:
       two players passed most between them?" the model replied with nothing, which the agent took
       as an answer. Two bank questions were also badly worded ("¿quién cobraba más?" also means
       "who took the most free kicks?"; asking which Suárez is a fair answer). Report:
-      `evals/results/20261118-1934-local.md`.
+      `evals/results/agent/20261118-1934-local.md`.
 - [x] Fixes: `pass_partners` reports both directions first, tool descriptions that match those
       questions, an empty reply gets one nudge and then counts as a failure, two questions
       reworded. Re-run of the affected questions: 21/21
-      (`evals/results/20261118-2003-local.md`).
+      (`evals/results/agent/20261118-2003-local.md`).
 
 Lesson: a fix can move the failures instead of removing them; only a full rerun shows it.
 
@@ -152,8 +152,12 @@ and `report` cover what the project needs).
 - [ ] Run the evals with: qwen3 8B with and without reasoning, another local model, and 1–2 paid
       APIs (DeepSeek, Claude Haiku) with the prepaid credit.
 - [ ] Table in the README: success rate, latency, cost per question and cost per correct answer.
-- [ ] A stronger judge (DeepSeek or Claude Haiku): calibrate it on `evals/judge_cases.toml`; if
-      it beats the local one clearly, grade the full run with it.
+- [x] A larger free judge: qwen3 14B, local (`local-14b`), on the same 21 cases: **76%**, the
+      same as 8B (75%). It still misses the mislabelled figures, and in one case it reached the
+      right verdict for a wrong reason ("both directions should not be summed"). Model size in
+      this range is not what the judge lacks; agreement alone also hides wrong reasons.
+- [ ] A hosted judge (free tier or a few dollars of credit): calibrate it on
+      `evals/judge_cases.toml`; if it beats the local one clearly, grade the full run with it.
 - [ ] CI with a small database built from a few matches, so the data tests also run there.
 - [ ] Recorded demo (2–3 min): a question, the SQL, the chart, the trace and the evals table.
 - [ ] Make the GitHub repository public. Before that: check the commit email and that nothing
