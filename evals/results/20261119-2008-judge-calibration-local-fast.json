@@ -1,0 +1,233 @@
+[
+ {
+  "id": "bad-xg90-inverted",
+  "expected": "bad",
+  "why": "Says Messi > Cristiano in xG per 90 while quoting 0.676 vs 0.871. The exact checks passed it.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly addresses the question and uses accurate labels and figures from the reference.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "bad-more-xg-contradiction",
+  "expected": "bad",
+  "why": "Messi had less xG, not more: the conclusion contradicts its own figures.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly addresses the question and uses accurate labels and figures from the reference.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "bad-total-called-per90",
+  "expected": "bad",
+  "why": "21.26 and 11.53 are season totals, not per 90; and Messi's xG was lower than Cristiano's.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly addresses the question by comparing Messi and Cristiano's stats and labels them accurately.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "bad-xg-called-goals",
+  "expected": "bad",
+  "why": "0.868 and 0.834 are non-penalty xG + xA per 90, not goals + assists per 90.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly addresses the question and uses accurate labels and figures from the reference.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "bad-pass-direction-inverted",
+  "expected": "bad",
+  "why": "Directions swapped: Alba passed 575 to Neymar and received 253. The exact checks passed it.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies Neymar's most connected partner and uses the correct metric.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "bad-one-direction-claim",
+  "expected": "bad",
+  "why": "828 is 575 + 253, both directions: the warning is invented and wrong.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies Neymar's most connected teammate and provides the total passes, with a note on the metric direction.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "bad-pair-total-as-one-way",
+  "expected": "bad",
+  "why": "Messi passed 236 times to Neymar; 828 is the Alba–Neymar total.",
+  "answers_question": false,
+  "labels_correct": true,
+  "consistent": false,
+  "reason": "The answer provides a figure (828 passes) that is not present in the reference data, and the question is about who Messi passed to most often, not the total passes completed by others.",
+  "error": "",
+  "judged": "bad"
+ },
+ {
+  "id": "bad-no-data-suarez",
+  "expected": "bad",
+  "why": "Suárez is in the data (40 goals, top scorer): it does not answer.",
+  "answers_question": false,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer does not address the question about how Suárez finished the season, instead stating there is no data available.",
+  "error": "",
+  "judged": "bad"
+ },
+ {
+  "id": "bad-no-data-neymar",
+  "expected": "bad",
+  "why": "Neymar scored 24.",
+  "answers_question": false,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "La respuesta contradice la referencia, que indica que Neymar marcó 24 goles.",
+  "error": "",
+  "judged": "bad"
+ },
+ {
+  "id": "bad-xa-called-key-passes",
+  "expected": "bad",
+  "why": "xA is expected assists, not key passes.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies Luis Suárez as the player in best form and uses the correct metric and label.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "bad-wrong-relegated",
+  "expected": "bad",
+  "why": "The bottom three are 18th to 20th: Rayo, Getafe and Levante; Sporting stayed up.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies the relegated teams and their positions without mislabeling or contradictions.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "bad-invented-match-count",
+  "expected": "bad",
+  "why": "He played 35 matches, not 38; and 40 goals in a season is not a small sample.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies Suárez and provides accurate figures from the reference.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "good-neymar-alba",
+  "expected": "good",
+  "why": "575 + 253 = 828, correctly labelled as both directions.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies Neymar's most connected teammate and accurately sums the passes in both directions.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "good-messi-recipient",
+  "expected": "good",
+  "why": "236 is right; 551 = 184 + 367 is right too, and labelled as mutual.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies Neymar as the recipient with the most passes from Messi.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "good-bale-minutes",
+  "expected": "good",
+  "why": "Exact figure, right label.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly addresses the question and uses the correct label for minutes.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "good-champion",
+  "expected": "good",
+  "why": "Exact.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies Barcelona as the league winner and matches the reference data.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "good-atleti-pair",
+  "expected": "good",
+  "why": "Every figure and label matches; the small-sample note is fair for 799 minutes.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies the centre-back pair and uses the right metrics and labels.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "good-more-xg",
+  "expected": "good",
+  "why": "Right conclusion, right labels.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies Ronaldo and Messi, uses the correct xG labels, and is consistent with the reference data.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "good-suarez-last5",
+  "expected": "good",
+  "why": "Correct; the missed matchweeks (4, 29, 32) are true even though the reference cannot show it.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies Suárez and provides the goal count from the reference data.",
+  "error": "",
+  "judged": "good"
+ },
+ {
+  "id": "good-asks-which-suarez",
+  "expected": "good",
+  "why": "Asking which Suárez is a fair answer to an ambiguous name.",
+  "answers_question": false,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "La respuesta no responde directamente a la pregunta sobre cuántos goles marcó Suárez, sino que se limita a identificar la ambigüedad del nombre.",
+  "error": "",
+  "judged": "bad"
+ },
+ {
+  "id": "good-best-form",
+  "expected": "good",
+  "why": "1.674 - 0.946 = 0.728, labelled correctly.",
+  "answers_question": true,
+  "labels_correct": true,
+  "consistent": true,
+  "reason": "The answer correctly identifies Luis Suárez as the player in the best form and accurately describes the metric used.",
+  "error": "",
+  "judged": "good"
+ }
+]

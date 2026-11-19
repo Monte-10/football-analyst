@@ -98,6 +98,47 @@ def cmd_rescore(args: argparse.Namespace) -> None:
     print(f"--- Saved: {evals.save(results, report, Path('evals/results'), args.label)}")
 
 
+def cmd_judge(args: argparse.Namespace) -> None:
+    import json
+    from datetime import UTC, datetime
+
+    from . import evals, judge
+    from .db import ReadOnlyDB
+    from .llm import LLM, load_profile
+
+    profile = load_profile(args.profile)
+    llm, db = LLM(profile), ReadOnlyDB(DB_PATH)
+    stamp = f"{datetime.now(UTC):%Y%m%d-%H%M}"
+
+    if args.results:
+        source = Path(args.results)
+        questions = {q.id: q for q in evals.load_questions()}
+        rows = judge.judge_results(
+            llm,
+            db,
+            json.loads(source.read_text()),
+            questions,
+            on_row=lambda r: print(f"{r['id']} #{r['run']}: {r['good']} {r['reason']}", flush=True),
+        )
+        report = judge.results_report(rows, source.name, profile.name, profile.model)
+        stem = f"{source.stem}-judged-{profile.name}"
+    else:
+        rows = judge.calibrate(
+            llm,
+            db,
+            judge.load_cases(),
+            on_case=lambda r: print(f"{r['id']}: {r['judged']} {r['reason']}", flush=True),
+        )
+        report = judge.calibration_report(rows, profile.name, profile.model)
+        stem = f"{stamp}-judge-calibration-{profile.name}"
+    out = Path("evals/results")
+    (out / f"{stem}.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
+    (out / f"{stem}.md").write_text(report)
+    print()
+    print(report)
+    print(f"--- Saved: {out / stem}.md")
+
+
 def cmd_report(args: argparse.Namespace) -> None:
     from .report import trace_report
 
@@ -133,6 +174,11 @@ def main() -> None:
     p.add_argument("--until", help="ISO timestamp (exclusive)")
     p.add_argument("--label", default="local", help="Name for the saved report")
     p.set_defaults(func=cmd_rescore)
+
+    p = sub.add_parser("judge", help="LLM judge: calibrate it, or grade saved eval answers")
+    p.add_argument("--profile", help="Judge profile from models.toml (default: local)")
+    p.add_argument("--results", help="Eval results .json to grade (default: calibrate)")
+    p.set_defaults(func=cmd_judge)
 
     p = sub.add_parser("report", help="Summarise the traces")
     p.set_defaults(func=cmd_report)

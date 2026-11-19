@@ -13,6 +13,7 @@ version is a git tag (`git checkout v0.1` to see it exactly as it was).
 | [v0.1](#v01--the-first-question-end-to-end) | Data in DuckDB, read-only SQL, local agent | Top 5 by xG per 90 | Correct at the third attempt |
 | [v0.2](#v02--phase-1-form-and-chemistry-metrics) | Form, xA and player chemistry metrics | Best centre-back pair at Atlético | Right figure, incomplete answer |
 | [v0.3](#v03--phase-2-tools-and-guardrails) | High-level tools, charts, guardrails | Best centre-back pair at Atlético | A complete analyst's answer |
+| [v0.4](#v04--phase-3-evaluation) | 50-question eval bank, LLM judge, CI | The whole bank, 3 times | 89%; the judge is itself measured (75%) |
 
 All runs: open qwen3 8B model running locally (Ollama) on a 16 GB MacBook M4, at zero cost.
 
@@ -144,11 +145,48 @@ answers will catch these, and each failure becomes one of their questions.
 
 ![v0.3 tests](img/v0.3-tests.png)
 
+## v0.4 · Phase 3: evaluation
+
+Until now "it works" meant "it answered well when I tried it". Phase 3 measures it: 50 questions
+with known answers (English and Spanish), each with exact checks (names, order, numbers with
+tolerance, forbidden claims, must-refuse) and the SQL its expected answer comes from. Every
+question runs 3 times, because at temperature 0.6 the same question can pass and then fail.
+
+![v0.4 eval progress](img/v0.4-eval-progress.png)
+
+The full run (about 2 hours on the laptop, at zero cost) scored 89%. The first, partial run had
+also scored 89%, but the failures had moved: comparisons and single players went from 50–60% to
+100% thanks to new tools, while one of those tools broke "who did Neymar connect with most?" by
+counting passes in one direction only. Fixing that, plus an empty reply the agent took for an
+answer and two badly worded questions, took the failing questions to 21/21.
+
+![v0.4 full eval run](img/v0.4-eval-full-run.png)
+
+**What exact checks cannot see.** This answer has every expected name and number, so it passes,
+but its conclusion contradicts its own figures:
+
+![v0.4 judge catch](img/v0.4-judge-catch.png)
+
+That is what the LLM judge is for: it reads the question, the reference rows from the database
+and the answer, and grades whether it answers the question, labels every figure correctly and is
+consistent. A judge can be wrong too, so it was measured first, against 21 real answers labelled
+by hand (12 bad, 9 good). With reasoning, the local qwen3 judge agrees 75% of the time: it
+catches contradictions and invented facts, but none of the mislabelled figures. Without
+reasoning it agrees 52%. Good enough to point at suspicious answers, not to grade the full run:
+a stronger judge is tried in phase 4, on the same 21 cases.
+
+![v0.4 judge calibration](img/v0.4-judge-calibration.png)
+
+Also in this version: CI on GitHub Actions (lint and the tests that do not need the 85 MB
+database), `rescore` to grade saved answers again after improving the checker, `report` for a
+summary of every trace, and `scripts/with_ollama.sh`, which keeps the local model alive only
+while a command runs.
+
 ---
 
 ## How to add a new version
 
-1. Tag the commit: `git tag -a v0.4 -m "v0.4 - ..."`.
+1. Tag the commit: `git tag -a v0.5 -m "v0.5 - ..."`.
 2. Make the screenshots from real output:
-   `uv run football-analyst ask "..." | uv run python scripts/terminal_png.py "v0.4 · ..." docs/img/v0.4-x.png`
+   `uv run football-analyst ask "..." | uv run python scripts/terminal_png.py "v0.4 · ..." docs/img/v0.5-x.png`
 3. Add its section here and a row to the table at the top.

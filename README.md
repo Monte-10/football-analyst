@@ -9,15 +9,16 @@ Football is the excuse. The point is to show how to build an agent you can trust
 - **It uses tools**: the model does not answer from memory; it picks analysis tools (rankings,
   form, pair chemistry, passing networks) or SQL as a plan B.
 - **It has guardrails**: the SQL is written by a model, so it is treated as untrusted input.
-- **It is evaluated**: questions with known answers, run in CI (phase 3).
+- **It is evaluated**: questions with known answers, plus an LLM judge that is itself evaluated.
 - **It is observable**: every question leaves a trace with steps, latency, tokens and cost.
 - **It is provider-agnostic**: the model is switched through configuration. By default, an open
   model running locally with Ollama (zero cost).
 
-Status: **phases 1 and 2 done**, phase 3 (evaluation) in progress: a 50-question bank with
-known answers, run 3 times each. The local model scores **89%** on the full run; the fixes it
-led to took the failing questions to 21/21. See [PLAN.md](PLAN.md) and, with screenshots of each version,
-[docs/PROGRESS.md](docs/PROGRESS.md).
+Status: **phases 1–3 done**. A 50-question bank with known answers, run 3 times each: the local
+model scores **89%** on the full run, and the fixes it led to took the failing questions to
+21/21. An LLM judge checks what exact checks cannot (labels, contradictions) and is itself
+measured against hand labels: 75%. Next: compare models and publish (phase 4). See
+[PLAN.md](PLAN.md) and, with screenshots of each version, [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## How it works
 
@@ -69,7 +70,7 @@ On the agent:
    a bar), a warning when the model's context is almost full, and model failures (timeouts)
    turned into a clear answer with a saved trace.
 
-Tests (`uv run pytest`, 132 in ~3 s, no model needed): guardrails, tools, the agent loop with a
+Tests (`uv run pytest`, 138 in ~3 s, no model needed): guardrails, tools, the agent loop with a
 fake scripted model, and the metrics against reality (scores of all 380 matches, the league table
 with its tiebreak, top scorers).
 
@@ -87,6 +88,7 @@ uv run football-analyst sql "SELECT * FROM player_season ORDER BY goals DESC LIM
 uv run pytest
 scripts/run_eval.sh --repeats 3          # model evals: ~2 h locally; Ollama stops when done
 uv run football-analyst report          # summary of every trace
+scripts/with_ollama.sh uv run football-analyst judge   # calibrate the LLM judge (~7 min)
 ```
 
 The agent answers in the language of the question (English or Spanish).
@@ -134,6 +136,19 @@ Run in English on the current version (local qwen3 8B, temperature 0.6):
 
 The grounding check catches invented numbers, not wrong conclusions built from real ones. Each
 failure above becomes an evaluation question in phase 3.
+
+### Phase 3: evaluation
+
+- **A fix can move the failures instead of removing them.** The full run after the first fixes
+  scored 89% again: comparisons and single players went to 100%, but a new passing tool broke
+  "who did Neymar connect with most?" (it counted one direction only). Only a full rerun shows
+  it.
+- **The bank needs testing too.** "¿Quién cobraba más?" can mean salary or free kicks; asking
+  "which Suárez?" is a fair answer. Two questions were rewritten.
+- **Exact checks miss wrong meanings, and a small judge misses them too.** "Messi (0.676) >
+  Cristiano (0.871)" passed the exact checks. A local qwen3 judge, measured against 21
+  hand-labelled answers, agrees 75% of the time: it catches contradictions and invented facts,
+  not mislabelled figures. Without reasoning it agrees only 52%.
 
 More detail and screenshots in [docs/PROGRESS.md](docs/PROGRESS.md).
 

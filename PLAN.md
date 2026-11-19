@@ -124,16 +124,37 @@ Done:
 
 Lesson: a fix can move the failures instead of removing them; only a full rerun shows it.
 
-Pending:
-- [ ] Separate "correct figure" from "complete and correctly labelled answer" (an LLM judge for
-      the wording, on top of the exact checks).
-- [ ] Optional: export traces to a local OpenTelemetry/Langfuse.
+- [x] LLM judge (`football-analyst judge`) for what the exact checks cannot see: does it answer
+      the question, is every figure correctly labelled, is it consistent. It grades saved
+      answers, without running the agent again.
+- [x] The judge is evaluated before it is trusted: 21 real answers labelled by hand in
+      `evals/judge_cases.toml` (12 bad, 9 good), each figure checked against the database.
+      Three of the bad ones had passed the exact checks ("Messi (0.676) > Cristiano (0.871)",
+      pass directions swapped).
+
+| Judge (qwen3 8B, local) | Agreement | Bad answers caught | False alarms |
+|---|---|---|---|
+| Without reasoning | 52% | 3/12 | 1/9 |
+| With reasoning | **75%** | **8/12** | 1/8 (+1 timeout) |
+| With reasoning, "list every figure first" prompt | 70% | 6/11 | 1/9 (+1 timeout) |
+
+What it says: a small local judge catches contradictions and invented facts, but not wrong
+labels (xG called goals, xA called key passes, swapped pass directions: 0 of 4). The second
+prompt did not help, and the same case flipped between runs, so the difference between prompts
+is within the noise; the simpler prompt stays. A local 8B judge is not reliable enough to grade
+the full run: that waits for a stronger judge, calibrated on the same cases (phase 4).
+
+Moved to "after the plan": exporting traces to OpenTelemetry/Langfuse (optional; the JSONL traces
+and `report` cover what the project needs).
 
 ## Phase 4: compare models and publish
 
 - [ ] Run the evals with: qwen3 8B with and without reasoning, another local model, and 1–2 paid
       APIs (DeepSeek, Claude Haiku) with the prepaid credit.
 - [ ] Table in the README: success rate, latency, cost per question and cost per correct answer.
+- [ ] A stronger judge (DeepSeek or Claude Haiku): calibrate it on `evals/judge_cases.toml`; if
+      it beats the local one clearly, grade the full run with it.
+- [ ] CI with a small database built from a few matches, so the data tests also run there.
 - [ ] Recorded demo (2–3 min): a question, the SQL, the chart, the trace and the evals table.
 - [ ] Make the GitHub repository public. Before that: check the commit email and that nothing
       from `data/`, `traces/` or any key is pushed.
@@ -188,6 +209,7 @@ never overlap, a mini full-pitch locator, and a step-by-step animated version.
 - StatsBomb Open has no recent complete men's league (the newest: 2024 tournaments, and the
   2023/24 Bundesliga with Leverkusen's matches only).
 - A Spanish translation of the docs.
+- Export traces to a local OpenTelemetry/Langfuse.
 
 ## First results
 

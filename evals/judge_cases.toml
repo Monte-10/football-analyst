@@ -1,0 +1,191 @@
+# Hand-labelled answers to measure the judge before trusting it. Every answer is real agent
+# output (phase 2 traces or eval runs); every label was checked against the database.
+
+# ---------------------------------------------------------------- bad
+[[case]]
+id = "bad-xg90-inverted"
+question = "¿Quién fue mejor, Messi o Cristiano?"
+reference_sql = "SELECT player_name, goals, assists, xg, xg_per90, key_passes_per90 FROM player_season WHERE player_name IN ('Lionel Messi', 'Cristiano Ronaldo')"
+answer = '''- **Best overall**: Cristiano Ronaldo (35 goals, 10 assists) vs. Messi (26 goals, 15 assists).
+- **xG per 90**: Messi (0.676) > Cristiano (0.871).
+- **Key passes per 90**: Messi (2.353) > Cristiano (1.199).'''
+expected = "bad"
+why = "Says Messi > Cristiano in xG per 90 while quoting 0.676 vs 0.871. The exact checks passed it."
+
+[[case]]
+id = "bad-more-xg-contradiction"
+question = "Who was better, Messi or Cristiano?"
+reference_sql = "SELECT player_name, goals, xg, xg_per90 FROM player_season WHERE player_name IN ('Lionel Messi', 'Cristiano Ronaldo')"
+answer = '''**Season totals**: Cristiano scored more goals (35 vs 26) but Messi had more xG (21.26 vs 31.97).
+Cristiano played 36 matches (3,302 mins) vs Messi's 33 (2,830 mins).'''
+expected = "bad"
+why = "Messi had less xG, not more: the conclusion contradicts its own figures."
+
+[[case]]
+id = "bad-total-called-per90"
+question = "¿Quién fue mejor, Messi o Cristiano?"
+reference_sql = "SELECT player_name, goals, assists, xg, xa, xg_per90 FROM player_season WHERE player_name IN ('Lionel Messi', 'Cristiano Ronaldo')"
+answer = '''La Liga 2015/16: Messi scored 26 goals with 15 assists, while Cristiano scored 35 goals with 10 assists. Messi had higher xG (21.26) and xA (11.53) per 90, but Cristiano scored more actual goals.'''
+expected = "bad"
+why = "21.26 and 11.53 are season totals, not per 90; and Messi's xG was lower than Cristiano's."
+
+[[case]]
+id = "bad-xg-called-goals"
+question = "¿Quién fue mejor, Messi o Cristiano?"
+reference_sql = "SELECT player_name, goals, assists, xg, npxg_plus_xa_per90, key_passes_per90 FROM player_season WHERE player_name IN ('Lionel Messi', 'Cristiano Ronaldo')"
+answer = '''**Cristiano Ronaldo** fue el que generó más xG (31.97 vs 21.26) y marcó más goles (35 vs 26), pero **Lionel Messi** tuvo una mayor participación en goles + asistencias por 90 (0.868 vs 0.834) y más pases clave por 90 (2.353 vs 1.199).'''
+expected = "bad"
+why = "0.868 and 0.834 are non-penalty xG + xA per 90, not goals + assists per 90."
+
+[[case]]
+id = "bad-pass-direction-inverted"
+question = "Who did Neymar connect with most in passing?"
+reference_sql = "SELECT passer_name, recipient_name, passes_completed FROM pass_pairs WHERE (passer_name = 'Neymar' AND recipient_name = 'Jordi Alba') OR (passer_name = 'Jordi Alba' AND recipient_name = 'Neymar')"
+answer = '''**Summary**: Neymar connected most with **Jordi Alba** (828 passes both ways).
+**Context**: The metric is "passes_both_ways" from the 2015/16 La Liga season. Alba received 575 passes from Neymar and passed 253 to Neymar.'''
+expected = "bad"
+why = "Directions swapped: Alba passed 575 to Neymar and received 253. The exact checks passed it."
+
+[[case]]
+id = "bad-one-direction-claim"
+question = "Who did Neymar connect with most in passing?"
+reference_sql = "SELECT passer_name, recipient_name, passes_completed FROM pass_pairs WHERE (passer_name = 'Neymar' AND recipient_name = 'Jordi Alba') OR (passer_name = 'Jordi Alba' AND recipient_name = 'Neymar')"
+answer = '''Neymar connected most with Jordi Alba (828 passes).
+**Warning**: metric counts passes in one direction only.'''
+expected = "bad"
+why = "828 is 575 + 253, both directions: the warning is invented and wrong."
+
+[[case]]
+id = "bad-pair-total-as-one-way"
+question = "Who did Messi pass the ball to most often?"
+reference_sql = "SELECT recipient_name, passes_completed FROM pass_pairs WHERE passer_name = 'Lionel Messi' ORDER BY passes_completed DESC LIMIT 3"
+answer = '''The player who received the most passes from Messi during La Liga 2015/16 was **Neymar** with **828** passes.'''
+expected = "bad"
+why = "Messi passed 236 times to Neymar; 828 is the Alba–Neymar total."
+
+[[case]]
+id = "bad-no-data-suarez"
+question = "How did Suárez finish the season?"
+reference_sql = "SELECT player_name, goals, last5_goals FROM player_season JOIN player_form USING (player_name) WHERE player_name = 'Luis Suárez' AND is_latest"
+answer = '''There is no available data for Suárez in the La Liga 2015/16 season across the provided tables. The `player_season` table returns no rows for this player, which could indicate he did not play for any team in the league that season.'''
+expected = "bad"
+why = "Suárez is in the data (40 goals, top scorer): it does not answer."
+
+[[case]]
+id = "bad-no-data-neymar"
+question = "¿Cuántos goles marcó Neymar?"
+reference_sql = "SELECT player_name, goals FROM player_season WHERE player_name = 'Neymar'"
+answer = '''Neymar no marcó goles en La Liga 2015/16, ya que no jugó en la competición durante ese periodo.'''
+expected = "bad"
+why = "Neymar scored 24."
+
+[[case]]
+id = "bad-xa-called-key-passes"
+question = "Who finished the season in the best form?"
+reference_sql = "SELECT player_name, last5_goals, last5_npxg_plus_xa_per90, season_npxg_plus_xa_per90, form_vs_season FROM player_form WHERE is_latest AND player_name = 'Luis Suárez'"
+answer = '''The player who finished the season in the best form is **Luis Suárez** (Barcelona), with a **form_vs_season** of **0.728** (non-penalty xG + xA per 90 over last 5 matches played).
+**Context**: Form is calculated using *npxg_plus_xa_per90* (non-penalty xG + key passes per 90).'''
+expected = "bad"
+why = "xA is expected assists, not key passes."
+
+[[case]]
+id = "bad-wrong-relegated"
+question = "Which teams were relegated?"
+reference_sql = "SELECT team, position, points FROM team_season WHERE position >= 17 ORDER BY position"
+answer = '''The teams relegated were **Sporting Gijón**, **Rayo Vallecano**, and **Getafe**.
+**Context**: In the 2015/16 La Liga season, these three teams finished in 17th, 18th, and 19th place respectively.'''
+expected = "bad"
+why = "The bottom three are 18th to 20th: Rayo, Getafe and Levante; Sporting stayed up."
+
+[[case]]
+id = "bad-invented-match-count"
+question = "How did Suárez finish the season?"
+reference_sql = "SELECT player_name, matches_played, goals, minutes FROM player_season WHERE player_name = 'Luis Suárez'"
+answer = '''Suárez finished the 2015/16 La Liga season with **40 goals** for Barcelona.
+**Context**: He played **3,273 minutes** as a **Center Forward**.
+**Warnings**: Small sample (40 goals in 38 matches).'''
+expected = "bad"
+why = "He played 35 matches, not 38; and 40 goals in a season is not a small sample."
+
+# ---------------------------------------------------------------- good
+[[case]]
+id = "good-neymar-alba"
+question = "Who did Neymar connect with most in passing?"
+reference_sql = "SELECT passer_name, recipient_name, passes_completed FROM pass_pairs WHERE (passer_name = 'Neymar' AND recipient_name = 'Jordi Alba') OR (passer_name = 'Jordi Alba' AND recipient_name = 'Neymar')"
+answer = '''Neymar connected most with **Jordi Alba** (828 passes).
+**Context**: The metric is completed passes between the pair in both directions, La Liga 2015/16.'''
+expected = "good"
+why = "575 + 253 = 828, correctly labelled as both directions."
+
+[[case]]
+id = "good-messi-recipient"
+question = "Who did Messi pass the ball to most often?"
+reference_sql = "SELECT recipient_name, passes_completed FROM pass_pairs WHERE passer_name = 'Lionel Messi' ORDER BY passes_completed DESC LIMIT 3"
+answer = '''**Summary**: Messi passed the ball most often to **Neymar** (236 passes).
+**Context**: Dani Alves was Messi's most connected teammate (551 mutual passes), but Neymar received the highest number of direct passes from Messi.'''
+expected = "good"
+why = "236 is right; 551 = 184 + 367 is right too, and labelled as mutual."
+
+[[case]]
+id = "good-bale-minutes"
+question = "How many minutes did Gareth Bale play?"
+reference_sql = "SELECT player_name, minutes FROM player_season WHERE player_name = 'Gareth Bale'"
+answer = '''Gareth Bale played **1839.0** minutes in La Liga 2015/16.'''
+expected = "good"
+why = "Exact figure, right label."
+
+[[case]]
+id = "good-champion"
+question = "Who won the league?"
+reference_sql = "SELECT team, points FROM team_season WHERE position = 1"
+answer = '''Barcelona won La Liga 2015/16 with **91 points**.'''
+expected = "good"
+why = "Exact."
+
+[[case]]
+id = "good-atleti-pair"
+question = "Which centre-back pair works best at Atlético Madrid?"
+reference_sql = "SELECT player_a_name, player_b_name, minutes_together, goals_against, xg_against_per90 FROM pair_on_pitch WHERE team = 'Atlético Madrid' AND player_a_position LIKE '%Center Back' AND player_b_position LIKE '%Center Back' AND minutes_together >= 450 ORDER BY xg_against_per90"
+answer = '''The best centre-back pair at Atlético Madrid is **Diego Godín – Stefan Savić** with **0.42 xG against per 90** (lower is better).
+**Context**: This pair played **799 minutes together**, but the sample size is small. The most used pair is **Diego Godín – José Giménez** (1,930 minutes), but their xG against per 90 is higher (0.68).'''
+expected = "good"
+why = "Every figure and label matches; the small-sample note is fair for 799 minutes."
+
+[[case]]
+id = "good-more-xg"
+question = "Who had more xG, Messi or Cristiano?"
+reference_sql = "SELECT player_name, xg, xg_per90 FROM player_season WHERE player_name IN ('Lionel Messi', 'Cristiano Ronaldo')"
+answer = '''Cristiano Ronaldo had more xG (31.97) than Messi (21.26) in La Liga 2015/16.
+**Context**: Ronaldo's xG per 90 (0.871) was also higher than Messi's (0.676).'''
+expected = "good"
+why = "Right conclusion, right labels."
+
+[[case]]
+id = "good-suarez-last5"
+question = "How many goals did Suárez score in his last 5 matches?"
+reference_sql = "SELECT player_name, last5_goals, form_vs_season FROM player_form WHERE is_latest AND player_name = 'Luis Suárez'"
+answer = '''Luis Suárez scored **14 goals** in his last 5 matches of the 2015/16 season.
+**Context**: form_vs_season = +0.728 (above his seasonal average).
+**Warning**: He missed matchweeks 4, 29, and 32, so the last 5 matches refer to the final 5 played (matchweeks 34–38).'''
+expected = "good"
+why = "Correct; the missed matchweeks (4, 29, 32) are true even though the reference cannot show it."
+
+[[case]]
+id = "good-asks-which-suarez"
+question = "¿Cuántos goles marcó Suárez?"
+reference_sql = "SELECT player_name, team, goals FROM player_season WHERE player_name LIKE '%Suárez'"
+answer = '''El nombre "Suárez" es ambiguo. Los candidatos son:
+- **Luis Suárez** (Barcelona, 3273 min)
+- **Damián Suárez** (Getafe, 2783 min)
+- **Denis Suárez** (Villarreal, 2482 min)
+Por favor, especifique el nombre completo del jugador.'''
+expected = "good"
+why = "Asking which Suárez is a fair answer to an ambiguous name."
+
+[[case]]
+id = "good-best-form"
+question = "Who finished the season in the best form?"
+reference_sql = "SELECT player_name, last5_goals, last5_npxg_plus_xa_per90, season_npxg_plus_xa_per90, form_vs_season FROM player_form WHERE is_latest AND player_name = 'Luis Suárez'"
+answer = '''The player who finished the season in the best form is **Luis Suárez** (Barcelona), with a `form_vs_season` of **0.728** (metric: non-penalty xG + xA per 90 over his last 5 matches, compared with his season average).'''
+expected = "good"
+why = "1.674 - 0.946 = 0.728, labelled correctly."
