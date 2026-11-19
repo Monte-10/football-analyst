@@ -74,21 +74,21 @@ TEAM_ALIASES = {
 PLAYER_ALIASES = {"cristiano": "Cristiano Ronaldo", "cr7": "Cristiano Ronaldo"}
 
 
-def _norm(text: str) -> str:
+def normalize(text: str) -> str:
     return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower().strip()
 
 
 def _tokens(text: str) -> set[str]:
-    return {t for t in re.findall(r"[a-z0-9]+", _norm(text)) if t not in STOPWORDS}
+    return {t for t in re.findall(r"[a-z0-9]+", normalize(text)) if t not in STOPWORDS}
 
 
 def resolve_team(ctx: ToolContext, name: str) -> str:
     teams = ctx.teams()
-    key = _norm(name)
+    key = normalize(name)
     if key in TEAM_ALIASES:
         return TEAM_ALIASES[key]
     for t in teams:
-        if _norm(t) == key:
+        if normalize(t) == key:
             return t
     wanted = _tokens(name)
     matches = [t for t in teams if wanted and wanted <= _tokens(t)]
@@ -106,9 +106,9 @@ def resolve_player(ctx: ToolContext, name: str) -> int:
         "FROM players p JOIN player_season s USING (player_id) "
         "GROUP BY ALL ORDER BY minutes DESC"
     )
-    key = _norm(PLAYER_ALIASES.get(_norm(name), name))
+    key = normalize(PLAYER_ALIASES.get(normalize(name), name))
     wanted = _tokens(key)
-    exact = [r for r in rows if key in (_norm(r[1]), _norm(r[2]))]
+    exact = [r for r in rows if key in (normalize(r[1]), normalize(r[2]))]
     if len(exact) == 1:
         return exact[0][0]
     # Short name first: Isco's full name also contains 'Suárez'.
@@ -480,8 +480,8 @@ def pass_partners(ctx: ToolContext, args: dict) -> dict:
     }
 
 
-def pass_network(ctx: ToolContext, args: dict) -> dict:
-    team = resolve_team(ctx, args.get("team", ""))
+def network_rows(ctx: ToolContext, team: str) -> tuple[list[tuple], list[str], list[tuple]]:
+    """The 11 players with most minutes (average pass position) and passes between them."""
     _, nodes = ctx.sql(
         "SELECT s.player_id, s.player_name, s.minutes, round(avg(p.x), 1) AS x, "
         "round(avg(p.y), 1) AS y, count(*) AS passes "
@@ -497,6 +497,12 @@ def pass_network(ctx: ToolContext, args: dict) -> dict:
         f"AND recipient_id IN ({_in_list(len(ids))}) GROUP BY ALL ORDER BY passes DESC LIMIT 25",
         [team, *ids, *ids],
     )
+    return nodes, cols, links
+
+
+def pass_network(ctx: ToolContext, args: dict) -> dict:
+    team = resolve_team(ctx, args.get("team", ""))
+    nodes, cols, links = network_rows(ctx, team)
     chart = ctx.chart(
         charts.pass_network(
             [{"name": n[1], "x": n[3], "y": n[4], "passes": n[5]} for n in nodes],

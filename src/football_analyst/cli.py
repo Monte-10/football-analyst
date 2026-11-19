@@ -142,6 +142,16 @@ def cmd_judge(args: argparse.Namespace) -> None:
     print(f"--- Saved: {out / stem}.md")
 
 
+def cmd_serve(args: argparse.Namespace) -> None:
+    import uvicorn
+
+    from .web.app import create_app
+
+    dist = Path(__file__).resolve().parents[2] / "web" / "dist"
+    app = create_app(DB_PATH, Path("evals/results"), Path("traces"), Path("outputs"), dist)
+    uvicorn.run(app, host=args.host, port=args.port)
+
+
 def cmd_report(args: argparse.Namespace) -> None:
     from .report import trace_report
 
@@ -182,6 +192,11 @@ def main() -> None:
     p.add_argument("--profile", help="Judge profile from models.toml (default: local)")
     p.add_argument("--results", help="Eval results .json to grade (default: calibrate)")
     p.set_defaults(func=cmd_judge)
+
+    p = sub.add_parser("serve", help="Web UI and API (http://localhost:8000)")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8000)
+    p.set_defaults(func=cmd_serve)
 
     p = sub.add_parser("report", help="Summarise the traces")
     p.set_defaults(func=cmd_report)

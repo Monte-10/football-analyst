@@ -6,6 +6,7 @@ import json
 import re
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -92,9 +93,15 @@ class Agent:
         )
         self.tool_schemas = [t.schema() for t in TOOLS]
 
-    def ask(self, question: str) -> Answer:
+    def ask(self, question: str, on_step: Callable[[Step], None] | None = None) -> Answer:
         p = self.llm.profile
         answer = Answer(question=question, text="", profile=p.name, model=p.model)
+
+        def add(step: Step) -> None:
+            answer.steps.append(step)
+            if on_step:
+                on_step(step)
+
         start = time.perf_counter()
 
         reason = check_scope(question)
@@ -118,16 +125,14 @@ class Agent:
             try:
                 reply = self.llm.chat(messages, self.tool_schemas)
             except LLMError as exc:
-                answer.steps.append(
-                    Step("llm", (time.perf_counter() - t0) * 1000, {"error": str(exc)})
-                )
+                add(Step("llm", (time.perf_counter() - t0) * 1000, {"error": str(exc)}))
                 answer.stopped_reason = "llm_error"
                 answer.text = f"I could not finish the answer: {exc}"
                 answer.warnings.append(str(exc))
                 break
             answer.input_tokens += reply.input_tokens
             answer.output_tokens += reply.output_tokens
-            answer.steps.append(
+            add(
                 Step(
                     "llm",
                     reply.latency_ms,
@@ -150,7 +155,7 @@ class Agent:
                 for call in reply.tool_calls:
                     t0 = time.perf_counter()
                     result = call_tool(ctx, call.name, call.arguments)
-                    answer.steps.append(
+                    add(
                         Step(
                             "tool",
                             (time.perf_counter() - t0) * 1000,
@@ -187,7 +192,7 @@ class Agent:
                 answer.text = "I did not reach an answer: the model replied with nothing."
                 break
             missing = unsupported_numbers(text, evidence)
-            answer.steps.append(Step("grounding", 0, {"unsupported": missing}))
+            add(Step("grounding", 0, {"unsupported": missing}))
             # One correction attempt; if numbers are still unsupported, flag them.
             if missing and not grounding_retry_used:
                 grounding_retry_used = True
@@ -225,11 +230,13 @@ def strip_thinking(text: str) -> str:
     return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
 
 
-def write_trace(answer: Answer, trace_dir: Path = Path("traces")) -> Path:
+def write_trace(
+    answer: Answer, trace_dir: Path = Path("traces"), trace_id: str | None = None
+) -> Path:
     trace_dir.mkdir(parents=True, exist_ok=True)
     now = datetime.now(UTC)
     path = trace_dir / f"{now:%Y-%m-%d}.jsonl"
-    record = {"trace_id": uuid.uuid4().hex, "ts": now.isoformat(), **asdict(answer)}
+    record = {"trace_id": trace_id or uuid.uuid4().hex, "ts": now.isoformat(), **asdict(answer)}
     with path.open("a") as f:
         f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
     return path

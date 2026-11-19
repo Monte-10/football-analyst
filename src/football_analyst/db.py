@@ -35,6 +35,7 @@ class ReadOnlyDB:
     def __init__(self, path: Path | str, max_rows: int = 50, timeout_s: float = 10.0):
         self.max_rows = max_rows
         self.timeout_s = timeout_s
+        self._lock = threading.Lock()  # one DuckDB connection, shared by the web server's threads
         self.con = duckdb.connect(
             str(path),
             read_only=True,
@@ -67,19 +68,20 @@ class ReadOnlyDB:
         limit = max_rows or self.max_rows
         # One extra row tells us whether the result was cut.
         wrapped = f"SELECT * FROM ({sql}) AS q LIMIT {int(limit) + 1}"
-        timer = threading.Timer(self.timeout_s, self.con.interrupt)
-        start = time.perf_counter()
-        timer.start()
-        try:
-            cur = self.con.execute(wrapped, params or [])
-            rows = cur.fetchall()
-            columns = [d[0] for d in cur.description]
-        except duckdb.InterruptException as exc:
-            raise QueryRejected(
-                f"The query took more than {self.timeout_s:.0f} s and was cancelled."
-            ) from exc
-        finally:
-            timer.cancel()
+        with self._lock:
+            timer = threading.Timer(self.timeout_s, self.con.interrupt)
+            start = time.perf_counter()
+            timer.start()
+            try:
+                cur = self.con.execute(wrapped, params or [])
+                rows = cur.fetchall()
+                columns = [d[0] for d in cur.description]
+            except duckdb.InterruptException as exc:
+                raise QueryRejected(
+                    f"The query took more than {self.timeout_s:.0f} s and was cancelled."
+                ) from exc
+            finally:
+                timer.cancel()
         elapsed_ms = (time.perf_counter() - start) * 1000
         truncated = len(rows) > limit
         return QueryResult(columns, rows[:limit], truncated, elapsed_ms, sql)
