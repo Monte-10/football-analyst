@@ -110,3 +110,18 @@ def test_player_page_data(client):
 @needs_db
 def test_compare_needs_two_to_four_players(client):
     assert client.get("/api/compare", params={"ids": "1"}).status_code == 422
+
+
+def test_quality_summarises_a_run(tmp_path):
+    from football_analyst.web.data import quality
+
+    (tmp_path / "agent").mkdir()
+    rows = [
+        {"id": "q", "category": "c", "run": 1, "passed": i % 2 == 0, "failures": [], "answer": "",
+         "stopped_reason": "answered", "total_ms": 1000 * (i + 1)}
+        for i in range(10)
+    ]  # fmt: skip
+    (tmp_path / "agent" / "20261118-1934-local.json").write_text(json.dumps(rows))
+    run = quality(tmp_path, tmp_path / "traces")["agent_runs"][0]
+    assert run["passed"] == 5 and run["by_category"]["c"] == {"passed": 5, "total": 10}
+    assert run["latency_p50_s"] < run["latency_p95_s"] == 10.0

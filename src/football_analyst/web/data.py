@@ -271,8 +271,8 @@ def _agent_run(path: Path) -> dict:
         "answers": len(rows),
         "passed": sum(r["passed"] for r in rows),
         "repeats": max(r["run"] for r in rows),
-        "latency_p50_s": round(percentile(model_ms, 50) / 1000, 1) if model_ms else None,
-        "latency_p95_s": round(percentile(model_ms, 95) / 1000, 1) if model_ms else None,
+        "latency_p50_s": round(percentile(model_ms, 0.5) / 1000, 1) if model_ms else None,
+        "latency_p95_s": round(percentile(model_ms, 0.95) / 1000, 1) if model_ms else None,
         "by_category": {c: {"passed": sum(v), "total": len(v)} for c, v in sorted(by_cat.items())},
         "by_question": {q: {"passed": sum(v), "total": len(v)} for q, v in by_q.items()},
         "failures": [
@@ -312,8 +312,8 @@ def _traces_summary(trace_dir: Path, recent: int = 40) -> dict:
         reasons[t["stopped_reason"]] = reasons.get(t["stopped_reason"], 0) + 1
     return {
         "total": len(traces),
-        "latency_p50_s": round(percentile(ms, 50) / 1000, 1) if ms else None,
-        "latency_p95_s": round(percentile(ms, 95) / 1000, 1) if ms else None,
+        "latency_p50_s": round(percentile(ms, 0.5) / 1000, 1) if ms else None,
+        "latency_p95_s": round(percentile(ms, 0.95) / 1000, 1) if ms else None,
         "cost_usd": round(sum(t.get("cost_usd", 0) for t in traces), 4),
         "stopped_reasons": reasons,
         "recent": [_trace_brief(t) for t in traces[-recent:][::-1]],

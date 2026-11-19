@@ -16,3 +16,8 @@ data/
 outputs/
 traces/
 .env
+
+# Web UI
+web/node_modules/
+web/dist/
+*.tsbuildinfo
