@@ -220,6 +220,7 @@ export function QualityPage() {
 
       {judges.length > 0 && (
         <Card
+          id="judge"
           className="mb-6"
           title={t.judge}
           subtitle={t.judgeHint}

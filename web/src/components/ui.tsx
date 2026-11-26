@@ -1,22 +1,29 @@
 import { AlertTriangle, Loader2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useLang, useT } from "../i18n";
 
 export function Card({
+  id,
   title,
   subtitle,
   action,
   children,
   className = "",
 }: {
+  id?: string;
   title?: ReactNode;
   subtitle?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Cards mount after their data loads, so a #section link can only scroll now.
+    if (id && location.hash === `#${id}`) ref.current?.scrollIntoView({ block: "start" });
+  }, [id]);
   return (
-    <section className={`card p-5 ${className}`}>
+    <section id={id} ref={ref} className={`card scroll-mt-20 p-5 ${className}`}>
       {(title || action) && (
         <header className="mb-4 flex items-start justify-between gap-4">
           <div>

@@ -118,7 +118,7 @@ export function ScenariosPage() {
         )}
       </Card>
 
-      <Card title={c.fitTitle} subtitle={c.fitHint}>
+      <Card id="fit" title={c.fitTitle} subtitle={c.fitHint}>
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1 text-[12px] text-ink-2">
             {c.around}

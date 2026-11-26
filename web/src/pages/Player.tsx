@@ -65,7 +65,7 @@ export function PlayerPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <Card title={c.form} subtitle={c.formHint}>
+        <Card id="form" title={c.form} subtitle={c.formHint}>
           <FormChart form={data.form} />
         </Card>
         <Card title={c.partners} subtitle={c.partnersHint(p.player_name)}>

@@ -187,45 +187,80 @@ while a command runs.
 
 The CLI was enough to build and measure the agent; it is not what a coach or an analyst would
 open. Phase 4 puts a web app on top: FastAPI serves the data and streams the agent's steps, and
-a React UI shows them. Everything is in English and Spanish (a switch in the top bar), in light
-and dark themes.
+a React UI shows them, in English and Spanish (a switch in the top bar) and light or dark.
+Every screenshot below is real data; the agent answers are real answers reopened from their
+traces.
 
 ![v0.5 tour](img/ui-tour.gif)
 
-**Team pages** put the passing network on the pitch, next to the chance-creation trend, the
-centre-back pairs (with the small-sample warning) and the players in form:
+### The season, teams and players
 
-![v0.5 team](img/v0.5-team.png)
+![overview](img/ui-overview.png)
 
-**Player pages** compare each player with the others in his position (percentiles), draw every
-shot of the season, and separate passes sent from passes received, the mistake the agent made in
-phase 2:
+Team pages put the passing network on the pitch next to the chance-creation trend and the
+players in form; further down, the centre-back pairs with the small-sample warning, and the
+squad:
 
-![v0.5 player](img/v0.5-player.png)
+![team](img/ui-team.png)
 
-**Ask the analyst** shows how the answer was built while it is being built: which tool the model
-chose and with what arguments, the time of each step, the number check, and the SQL behind it.
-Any past answer can be reopened from its trace, so it can be shown without the model running:
+![team: centre-back pairs](img/ui-team-pairs.png)
 
-![v0.5 ask](img/v0.5-ask.png)
+Player pages compare each player with the others in his position (percentiles) and draw every
+shot of the season. Below, his form over the season and his passing partners, with passes sent
+and received kept apart (the mistake the agent made in phase 2):
 
-**What if…** answers questions that have no single right answer with a formula that is always
-on screen. The best XI by a chosen criterion (goalkeepers, and defenders in "balanced", by what
-the team concedes with them on the pitch, a new `player_on_pitch` table), and "build around a
-player": where he receives the ball, and who in other teams passes most into those zones. For
-Messi: Modrić, Kroos and Carvajal; his own Dani Alves still beats them all. Both are also agent
-tools with their own eval questions; the first run showed the agent picked "goals" whenever no
-criterion was asked, so "balanced" became the stated default.
+![player](img/ui-player.png)
 
-![v0.5 scenarios](img/v0.5-scenarios-es.png)
+![player: form and passing partners](img/ui-player-form.png)
 
-**Agent quality** puts phase 3 on one screen: eval runs, results per question, the judge
-calibration and the latest traces:
+![compare](img/ui-compare.png)
 
-![v0.5 quality](img/v0.5-quality.png)
+### What if…
+
+Questions with no single right answer, answered with a formula that is always on screen. The
+best XI by a chosen criterion and formation (goalkeepers, and defenders in "balanced", by what
+the team concedes with them on the pitch, from a new `player_on_pitch` table):
+
+![best XI by goals](img/ui-best-xi.png)
+
+And "build around a player": where he receives the ball, and who in other teams passes most into
+those zones per 90. For Messi: Modrić, Kroos and Gabi among midfielders; his own teammates are
+shown for reference.
+
+![build around Messi](img/ui-fit.png)
+
+### Ask the analyst
+
+The answer is built in front of you: which tool the model chose and with what arguments, the
+time of each step, the number check and the SQL behind it.
+
+![ask: centre-back pairs](img/ui-ask-pairs.png)
+
+The what-if tools are also the agent's. Asked for "the best XI" with no criterion, it picked
+"goals" every time until "balanced" became the stated default; now it says which criterion it
+used:
+
+![ask: best XI](img/ui-ask-best-xi.png)
+
+This one shows why the LLM judge exists: every number passes the check, but the answer calls
+`fit_share_pct` "the share of Messi's passes", when it is the share of each candidate's own
+passes. Right figures, wrong label.
+
+![ask: who fits around Messi](img/ui-ask-fit.png)
+
+![ask: best form](img/ui-ask-form.png)
+
+### Agent quality
+
+Phase 3 on one screen: eval runs, results per question, the judge calibration and the latest
+traces, each of which can be reopened as an answer.
+
+![quality](img/ui-quality.png)
+
+![judge calibration](img/ui-judge.png)
 
 Also in this version: CI downloads the StatsBomb season once (cached) so every data test runs on
-GitHub too, and the UI is type-checked and built on every push. Screenshots are taken with
+GitHub too, and the UI is type-checked and built on every push. Screenshots come from
 `scripts/ui_screenshots.sh` (headless Chrome, a throwaway profile).
 
 ---

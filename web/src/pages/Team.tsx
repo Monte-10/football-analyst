@@ -82,6 +82,7 @@ export function TeamPage() {
       </div>
 
       <Card
+        id="pairs"
         className="mb-6"
         title={c.pairs}
         subtitle={c.pairsHint}
