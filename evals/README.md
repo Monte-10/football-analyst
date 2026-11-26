@@ -19,6 +19,14 @@ UTC time of the run and end with the model profile.
 | [20261118-2003-local](results/agent/20261118-2003-local.md) | Only the 7 questions affected by the next fixes, × 3 | 21/21 |
 | [20261119-2158-local](results/agent/20261119-2158-local.md) | The 3 new what-if questions, × 3 | 6/9: with no criterion asked, the agent always chose "goals" |
 | [20261119-2204-local](results/agent/20261119-2204-local.md) | The 2 best-XI questions after making "balanced" the default, × 3 | 5/6 |
+| [20261126-1141-local](results/agent/20261126-1141-local.md) | Model comparison: qwen3 8B with reasoning, 53 × 3 | 99% |
+| [20261126-1202-local-fast](results/agent/20261126-1202-local-fast.md) | Model comparison: qwen3 8B without reasoning, 53 × 3 | 89%¹ |
+| [20261126-1237-llama-8b](results/agent/20261126-1237-llama-8b.md) | Model comparison: Llama 3.1 8B, 53 × 3 | 62% |
+
+¹ 3 failures (`nodata-salary-es`) were a valid Spanish refusal the pattern did not know; the
+pattern was widened after the run. Also after these runs, minutes became an exact decimal
+(Bale 1839 → 1840, Neymar 3163 → 3164, as CI computed them), so `rescore` on these traces would
+now fail Bale's question: the saved reports are kept as they ran.
 
 ## Judge calibrations
 

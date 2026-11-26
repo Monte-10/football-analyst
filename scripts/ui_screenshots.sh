@@ -38,4 +38,4 @@ shot ui-ask-best-xi "/ask?trace=${TRACE_XI:-b9980945f758403eae43927135ab445a}" 1
 shot ui-ask-fit "/ask?trace=${TRACE_FIT:-e9931aa77f5c42f4889946594190f88a}" 1000
 shot ui-ask-form "/ask?trace=${TRACE_FORM:-fcc9a1515fa94dc4b57dfb17125060a1}" 1000
 shot ui-quality "/quality" 1000
-section ui-judge "/quality" 3000 1270 720
+section ui-judge "/quality" 3500 890 830

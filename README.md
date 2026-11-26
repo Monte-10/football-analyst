@@ -24,9 +24,26 @@ Football is the excuse. The point is an agent you can trust, and proof that it i
   in the UI.
 - **Provider-agnostic**: one OpenAI-compatible client; the model is a line in `models.toml`.
 
-Status: phases 1–4 done (data and metrics, agent and guardrails, evaluation, web UI). Next: the
-model comparison and publishing (phase 5). See [PLAN.md](PLAN.md) and, version by version with
-screenshots, [docs/PROGRESS.md](docs/PROGRESS.md).
+Status: phases 1–4 done (data and metrics, agent and guardrails, evaluation, web UI). Phase 5
+in progress: local models compared (below); paid APIs and publishing are next. See
+[PLAN.md](PLAN.md) and, version by version with screenshots, [docs/PROGRESS.md](docs/PROGRESS.md).
+
+## Model comparison
+
+The same 53 questions, 3 runs each (159 answers per model), with the same prompt and tools, on a
+laptop with Ollama. Reports in [evals/](evals/README.md).
+
+| Model (profile) | Success | Right tool | Latency p50 / p95 | Tokens per question (in / out) | Cost |
+|---|---|---|---|---|---|
+| qwen3 8B, reasoning (`local`, default) | **99%** (158/159) | 97% | 39 s / 85 s | 5,620 / 680 | $0 |
+| qwen3 8B, no reasoning (`local-fast`) | 89% (141/159)¹ | 97% | 8 s / 19 s | 5,481 / 97 | $0 |
+| Llama 3.1 8B (`llama-8b`) | 62% (98/159) | 88% | 14 s / 28 s | 4,069 / 83 | $0 |
+
+¹ 3 of its 18 failures were the checker's: a valid refusal in Spanish ("no puede ser
+respondida") that the refusal pattern missed, fixed after the run. 91% in practice.
+
+Paid APIs (DeepSeek, Claude Haiku) are already profiles in `models.toml` but have not been run:
+cost per correct answer becomes meaningful once one of them costs more than zero.
 
 ## Quick start
 
@@ -98,7 +115,7 @@ On the agent:
    a bar), a warning when the model's context is almost full, and model failures (timeouts)
    turned into a clear answer with a saved trace.
 
-Tests (`uv run pytest`, 153 in ~3 s, no model needed): guardrails, tools, the web API, the agent loop with a
+Tests (`uv run pytest`, 154 in ~3 s, no model needed): guardrails, tools, the web API, the agent loop with a
 fake scripted model, and the metrics against reality (scores of all 380 matches, the league table
 with its tiebreak, top scorers).
 
@@ -183,6 +200,21 @@ failure above becomes an evaluation question in phase 3.
 - **An estimate should say it is one.** "Who would fit around Messi" ranks players by how many
   passes they send to where Messi receives the ball (Modrić, Kroos, Carvajal), and says it cannot
   know how they would play together.
+
+### Phase 5: comparing models
+
+- **Reasoning buys the last ten points, at five times the latency.** Same qwen3 8B weights:
+  with reasoning 99% at 39 s, without it 89% at 8 s. Without reasoning it fails the same five
+  questions every time (3/3), for example "there is no player named Cristiano" or an empty
+  reply. Consistent failures are fixable with tool descriptions; random ones are not.
+- **A model that cannot use the tools can still sound right.** Llama 3.1 8B wrote the tool call
+  as text instead of making it in 30 of 159 answers, and never refused a question the data
+  cannot answer (0/9): asked for the fastest player, it tried a ranking. Asked for the top
+  scorer, it looked up Messi and answered "Messi, 26 goals": a real number, so the grounding
+  check passes; only the exact check sees the wrong conclusion.
+- **The checker needs testing like the agent.** A Spanish refusal the pattern did not know
+  counted as three failures. And a float sum gave Neymar 3163.4999 minutes on one machine and
+  3164 on CI; minutes are now an exact decimal.
 
 More detail and screenshots in [docs/PROGRESS.md](docs/PROGRESS.md).
 

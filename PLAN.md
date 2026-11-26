@@ -182,9 +182,12 @@ Pending:
 
 ## Phase 5: compare models and publish
 
-- [ ] Run the evals with: qwen3 8B with and without reasoning, another local model, and 1–2 paid
-      APIs (DeepSeek, Claude Haiku) with the prepaid credit.
-- [ ] Table in the README: success rate, latency, cost per question and cost per correct answer.
+- [x] Run the evals with the local models, 53 questions × 3: qwen3 8B with reasoning **99%**
+      (p50 39 s), without reasoning **89%** (8 s; 91% once a refusal the checker missed is
+      counted), Llama 3.1 8B **62%** (14 s: tool calls written as text, never refuses).
+- [ ] The same with 1–2 paid APIs (DeepSeek, Claude Haiku), when there is credit for it.
+- [x] Table in the README: success rate, right tool, latency, tokens and cost. Cost per correct
+      answer waits for a paid model.
 - [x] A larger free judge: qwen3 14B, local (`local-14b`), on the same 21 cases: **76%**, the
       same as 8B (75%). It still misses the mislabelled figures, and in one case it reached the
       right verdict for a wrong reason ("both directions should not be summed"). Model size in
