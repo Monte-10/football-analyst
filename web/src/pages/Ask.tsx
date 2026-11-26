@@ -2,7 +2,7 @@ import { AlertTriangle, ArrowUp, BrainCircuit, CheckCircle2, ChevronRight, Datab
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { Link, useSearchParams } from "react-router-dom";
-import { ask, useHealth, type AnswerEvent, type StepEvent } from "../api";
+import { ask, useHealth, useTrace, type AnswerEvent, type StepEvent } from "../api";
 import { useT } from "../i18n";
 import { Badge, PageHeader } from "../components/ui";
 
@@ -36,8 +36,12 @@ function StepRow({ step }: { step: StepEvent }) {
   if (step.kind === "tool") {
     return (
       <Row icon={<Wrench className={`h-4 w-4 ${d.error ? "text-critical" : "text-ink-2"}`} />} ms={step.latency_ms}>
-        <code>{d.name}</code>
-        <span className="text-muted"> {JSON.stringify(d.args)}</span>
+        <code className="whitespace-nowrap">{d.name}</code>
+        <div className="truncate text-[12px] text-muted" title={JSON.stringify(d.args)}>
+          {Object.entries(d.args ?? {})
+            .map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
+            .join(" · ")}
+        </div>
         {d.error && <div className="text-critical">{t.toolError} {d.error}</div>}
       </Row>
     );
@@ -55,7 +59,7 @@ function Row({ icon, ms, children }: { icon: React.ReactNode; ms?: number; child
     <li className="flex items-start gap-2.5 py-1 text-[13px]">
       <span className="mt-0.5">{icon}</span>
       <span className="min-w-0 flex-1 break-words">{children}</span>
-      {ms != null && ms > 0 && <span className="tabular shrink-0 text-muted">{ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`}</span>}
+      {ms != null && ms > 0 && <span className="tabular shrink-0 text-muted">{ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`}</span>}
     </li>
   );
 }
@@ -158,6 +162,8 @@ export function AskPage() {
   const health = useHealth().data;
   const t = useT().ask;
   const autoAsked = useRef(false);
+  const traceId = params.get("trace");
+  const saved = useTrace(traceId);
 
   const update = (i: number, fn: (t: Turn) => Turn) => setTurns((ts) => ts.map((t, j) => (j === i ? fn(t) : t)));
 
@@ -177,6 +183,13 @@ export function AskPage() {
       update(index, (t) => ({ ...t, error: err instanceof Error ? err.message : String(err) }));
     }
   };
+
+  useEffect(() => {
+    const a = saved.data;
+    if (!a) return;
+    const charts = a.charts.map((c) => `/api/charts/${c.split("/").pop()}`);
+    setTurns([{ question: a.question, steps: a.steps, answer: { ...a, charts, trace_id: traceId! }, startedAt: 0 }]);
+  }, [saved.data, traceId]);
 
   useEffect(() => {
     const q = params.get("q");

@@ -14,6 +14,7 @@ version is a git tag (`git checkout v0.1` to see it exactly as it was).
 | [v0.2](#v02--phase-1-form-and-chemistry-metrics) | Form, xA and player chemistry metrics | Best centre-back pair at Atlético | Right figure, incomplete answer |
 | [v0.3](#v03--phase-2-tools-and-guardrails) | High-level tools, charts, guardrails | Best centre-back pair at Atlético | A complete analyst's answer |
 | [v0.4](#v04--phase-3-evaluation) | 50-question eval bank, LLM judge, CI | The whole bank, 3 times | 89%; the judge is itself measured (75%) |
+| [v0.5](#v05--phase-4-analyst-web-ui) | Web UI in English and Spanish, what-if scenarios | Best XI by goals; who fits around Messi | A product a coach could open |
 
 All runs: open qwen3 8B model running locally (Ollama) on a 16 GB MacBook M4, at zero cost.
 
@@ -182,11 +183,57 @@ database), `rescore` to grade saved answers again after improving the checker, `
 summary of every trace, and `scripts/with_ollama.sh`, which keeps the local model alive only
 while a command runs.
 
+## v0.5 · Phase 4: analyst web UI
+
+The CLI was enough to build and measure the agent; it is not what a coach or an analyst would
+open. Phase 4 puts a web app on top: FastAPI serves the data and streams the agent's steps, and
+a React UI shows them. Everything is in English and Spanish (a switch in the top bar), in light
+and dark themes.
+
+![v0.5 tour](img/ui-tour.gif)
+
+**Team pages** put the passing network on the pitch, next to the chance-creation trend, the
+centre-back pairs (with the small-sample warning) and the players in form:
+
+![v0.5 team](img/v0.5-team.png)
+
+**Player pages** compare each player with the others in his position (percentiles), draw every
+shot of the season, and separate passes sent from passes received, the mistake the agent made in
+phase 2:
+
+![v0.5 player](img/v0.5-player.png)
+
+**Ask the analyst** shows how the answer was built while it is being built: which tool the model
+chose and with what arguments, the time of each step, the number check, and the SQL behind it.
+Any past answer can be reopened from its trace, so it can be shown without the model running:
+
+![v0.5 ask](img/v0.5-ask.png)
+
+**What if…** answers questions that have no single right answer with a formula that is always
+on screen. The best XI by a chosen criterion (goalkeepers, and defenders in "balanced", by what
+the team concedes with them on the pitch, a new `player_on_pitch` table), and "build around a
+player": where he receives the ball, and who in other teams passes most into those zones. For
+Messi: Modrić, Kroos and Carvajal; his own Dani Alves still beats them all. Both are also agent
+tools with their own eval questions; the first run showed the agent picked "goals" whenever no
+criterion was asked, so "balanced" became the stated default.
+
+![v0.5 scenarios](img/v0.5-scenarios-es.png)
+
+**Agent quality** puts phase 3 on one screen: eval runs, results per question, the judge
+calibration and the latest traces:
+
+![v0.5 quality](img/v0.5-quality.png)
+
+Also in this version: CI downloads the StatsBomb season once (cached) so every data test runs on
+GitHub too, and the UI is type-checked and built on every push. Screenshots are taken with
+`scripts/ui_screenshots.sh` (headless Chrome, a throwaway profile).
+
 ---
 
 ## How to add a new version
 
-1. Tag the commit: `git tag -a v0.5 -m "v0.5 - ..."`.
+1. Tag the commit: `git tag -a v0.6 -m "v0.6 - ..."`.
 2. Make the screenshots from real output:
-   `uv run football-analyst ask "..." | uv run python scripts/terminal_png.py "v0.4 · ..." docs/img/v0.5-x.png`
+   `uv run football-analyst ask "..." | uv run python scripts/terminal_png.py "v0.6 · ..." docs/img/v0.6-x.png`,
+   or `scripts/ui_screenshots.sh` for the web UI (server running).
 3. Add its section here and a row to the table at the top.

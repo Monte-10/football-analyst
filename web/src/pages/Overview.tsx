@@ -1,11 +1,12 @@
 import { ArrowRight } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useOverview, type Leader } from "../api";
-import { useT } from "../i18n";
+import { useNames, useT } from "../i18n";
 import { LeagueTable } from "../components/LeagueTable";
 import { Card, ErrorBox, fmt, Loading, PageHeader, StatTile } from "../components/ui";
 
 function Leaders({ title, rows, digits = 0 }: { title: string; rows: Leader[]; digits?: number }) {
+  const n = useNames();
   return (
     <Card title={title} className="p-4">
       <ol className="space-y-1.5 text-[14px]">
@@ -15,7 +16,7 @@ function Leaders({ title, rows, digits = 0 }: { title: string; rows: Leader[]; d
             <Link to={`/players/${r.player_id}`} className="truncate hover:text-accent">
               {r.player_name}
             </Link>
-            <span className="truncate text-[12px] text-muted">{r.team}</span>
+            <span className="truncate text-[12px] text-muted">{n.team(r.team)}</span>
             <span className="tabular ml-auto font-medium">{digits ? r.value.toFixed(digits) : r.value}</span>
           </li>
         ))}
@@ -28,6 +29,7 @@ export function OverviewPage() {
   const { data, error, isLoading } = useOverview();
   const navigate = useNavigate();
   const t = useT();
+  const n = useNames();
   if (isLoading) return <Loading />;
   if (error || !data) return <ErrorBox error={error} />;
   const champion = data.table[0];
@@ -36,7 +38,7 @@ export function OverviewPage() {
     <>
       <PageHeader eyebrow={t.season} title={t.overview.title} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label={t.overview.champion} value={champion.team} hint={t.overview.points(champion.points)} />
+        <StatTile label={t.overview.champion} value={n.team(champion.team)} hint={t.overview.points(champion.points)} />
         <StatTile label={t.common.matches} value={fmt.int(data.totals.matches)} hint={t.overview.matchesHint} />
         <StatTile label={t.common.goals} value={fmt.int(data.totals.goals)} hint={t.overview.goalsHint((data.totals.goals / data.totals.matches).toFixed(2))} />
         <StatTile label={t.overview.events} value={`${(data.totals.events / 1e6).toFixed(2)}M`} hint={t.overview.eventsHint} />

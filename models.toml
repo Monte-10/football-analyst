@@ -23,6 +23,15 @@ api_key_env = ""
 price_in_per_mtok = 0.0
 price_out_per_mtok = 0.0
 
+[profiles.llama-8b]
+# Another open model family of the same size, for the comparison table.
+base_url = "http://localhost:11434/v1"
+model = "llama3.1-8b-16k"
+context_window = 16384
+api_key_env = ""
+price_in_per_mtok = 0.0
+price_out_per_mtok = 0.0
+
 [profiles.local-14b]
 # Larger local model, tried as the LLM judge. Slower: hence the longer timeout.
 temperature = 0.6

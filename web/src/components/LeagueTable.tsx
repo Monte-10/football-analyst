@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { TableRow } from "../api";
-import { useT } from "../i18n";
+import { useNames, useT } from "../i18n";
 import { FormPills, fmt, Td, Th } from "./ui";
 
 const zone = (pos: number) =>
@@ -9,6 +9,7 @@ const zone = (pos: number) =>
 export function LeagueTable({ rows }: { rows: TableRow[] }) {
   const t = useT();
   const c = t.table;
+  const n = useNames();
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-[14px]">
@@ -36,7 +37,7 @@ export function LeagueTable({ rows }: { rows: TableRow[] }) {
               </Td>
               <Td>
                 <Link to={`/teams/${encodeURIComponent(r.team)}`} className="font-medium hover:text-accent">
-                  {r.team}
+                  {n.team(r.team)}
                 </Link>
               </Td>
               <Td right>{r.matches}</Td>

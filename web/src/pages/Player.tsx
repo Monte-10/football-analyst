@@ -1,7 +1,7 @@
 import { GitCompareArrows } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { usePlayer } from "../api";
-import { useT } from "../i18n";
+import { useNames, useT } from "../i18n";
 import { FormChart, PercentileBars } from "../components/charts";
 import { ShotMap } from "../components/Pitch";
 import { Card, ErrorBox, fmt, Loading, PageHeader, StatTile, Td, Th } from "../components/ui";
@@ -11,6 +11,7 @@ export function PlayerPage() {
   const { data, error, isLoading } = usePlayer(id);
   const t = useT();
   const c = t.player;
+  const n = useNames();
   if (isLoading) return <Loading />;
   if (error || !data) return <ErrorBox error={error} />;
   const p = data.player;
@@ -22,9 +23,9 @@ export function PlayerPage() {
         eyebrow={
           <>
             <Link to={`/teams/${encodeURIComponent(p.team)}`} className="hover:text-accent">
-              {p.team}
+              {n.team(p.team)}
             </Link>{" "}
-            · {p.position} · {p.country}
+            · {n.position(p.position)} · {p.country}
           </>
         }
         title={p.player_name}
@@ -38,7 +39,7 @@ export function PlayerPage() {
       </PageHeader>
       {data.stints.length > 1 && (
         <p className="-mt-3 mb-4 text-[13px] text-ink-2">
-          {c.playedFor(data.stints.map((s) => s.team).join(" / "), p.team)}
+          {c.playedFor(data.stints.map((s) => n.team(s.team)).join(" / "), n.team(p.team))}
         </p>
       )}
 

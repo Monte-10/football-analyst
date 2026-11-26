@@ -292,6 +292,7 @@ const en = {
     steps: "Steps",
     answer: "Answer",
     close: "Close",
+    openAnswer: "Open as an answer",
   },
 };
 
@@ -586,13 +587,54 @@ const es: Dict = {
     steps: "Pasos",
     answer: "Respuesta",
     close: "Cerrar",
+    openAnswer: "Abrir como respuesta",
   },
 };
 
 const DICTS: Record<Lang, Dict> = { en, es };
+
+/** Data comes in English (StatsBomb); the Spanish UI shows the names a Spanish fan uses. */
+const POSITIONS_ES: Record<string, string> = {
+  Goalkeeper: "Portero",
+  "Center Back": "Central",
+  "Left Center Back": "Central izquierdo",
+  "Right Center Back": "Central derecho",
+  "Left Back": "Lateral izquierdo",
+  "Right Back": "Lateral derecho",
+  "Left Wing Back": "Carrilero izquierdo",
+  "Right Wing Back": "Carrilero derecho",
+  "Center Defensive Midfield": "Mediocentro defensivo",
+  "Left Defensive Midfield": "Mediocentro defensivo (izq.)",
+  "Right Defensive Midfield": "Mediocentro defensivo (der.)",
+  "Center Midfield": "Mediocentro",
+  "Left Center Midfield": "Interior izquierdo",
+  "Right Center Midfield": "Interior derecho",
+  "Center Attacking Midfield": "Mediapunta",
+  "Left Attacking Midfield": "Mediapunta (izq.)",
+  "Right Attacking Midfield": "Mediapunta (der.)",
+  "Left Midfield": "Interior izquierdo (banda)",
+  "Right Midfield": "Interior derecho (banda)",
+  "Left Wing": "Extremo izquierdo",
+  "Right Wing": "Extremo derecho",
+  "Center Forward": "Delantero centro",
+  "Left Center Forward": "Delantero (izq.)",
+  "Right Center Forward": "Delantero (der.)",
+  "Secondary Striker": "Segundo delantero",
+};
+
+const TEAMS_ES: Record<string, string> = {
+  "Atlético Madrid": "Atlético de Madrid",
+  "Celta Vigo": "Celta de Vigo",
+  "Levante UD": "Levante",
+  "RC Deportivo La Coruña": "Deportivo de La Coruña",
+  "Sporting Gijón": "Sporting de Gijón",
+  "Las Palmas": "UD Las Palmas",
+};
 const KEY = "fa-lang";
 
 function initialLang(): Lang {
+  const fromUrl = new URLSearchParams(location.search).get("lang");
+  if (fromUrl === "en" || fromUrl === "es") return fromUrl;
   try {
     const v = localStorage.getItem(KEY);
     if (v === "en" || v === "es") return v;
@@ -620,4 +662,13 @@ export function LangProvider({ children }: { children: ReactNode }) {
 }
 
 export const useLang = () => useContext(LangContext);
+
+/** Display names for data values; links and API calls keep the original names. */
+export function useNames() {
+  const { lang } = useContext(LangContext);
+  return {
+    position: (p: string | null | undefined) => (p ? (lang === "es" ? (POSITIONS_ES[p] ?? p) : p) : ""),
+    team: (t: string) => (lang === "es" ? (TEAMS_ES[t] ?? t) : t),
+  };
+}
 export const useT = () => useContext(LangContext).t;

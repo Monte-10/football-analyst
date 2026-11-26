@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useOverview, usePlayers } from "../api";
-import { useT } from "../i18n";
+import { useNames, useT } from "../i18n";
 import { SearchInput, useDebounced } from "../components/PlayerSearch";
 import { Card, ErrorBox, fmt, Loading, PageHeader, Td, Th } from "../components/ui";
 
@@ -12,6 +12,7 @@ export function PlayersPage() {
   const teams = useOverview().data?.table.map((t) => t.team).sort() ?? [];
   const { data, error, isLoading } = usePlayers(debounced, team, 100);
   const t = useT();
+  const n = useNames();
 
   return (
     <>
@@ -28,7 +29,9 @@ export function PlayersPage() {
         >
           <option value="">{t.players.allTeams}</option>
           {teams.map((t) => (
-            <option key={t}>{t}</option>
+            <option key={t} value={t}>
+              {n.team(t)}
+            </option>
           ))}
         </select>
       </div>
@@ -59,8 +62,8 @@ export function PlayersPage() {
                         {p.player_name}
                       </Link>
                     </Td>
-                    <Td className="text-ink-2">{p.team}</Td>
-                    <Td className="text-ink-2">{p.position}</Td>
+                    <Td className="text-ink-2">{n.team(p.team)}</Td>
+                    <Td className="text-ink-2">{n.position(p.position)}</Td>
                     <Td right>{fmt.int(p.minutes)}</Td>
                     <Td right>{p.goals}</Td>
                     <Td right>{p.assists}</Td>

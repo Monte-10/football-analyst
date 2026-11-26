@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePlayers, type PlayerRow } from "../api";
-import { useT } from "../i18n";
+import { useNames, useT } from "../i18n";
 
 export function useDebounced<T>(value: T, ms = 200): T {
   const [v, setV] = useState(value);
@@ -32,6 +32,7 @@ export function PlayerPicker({ onPick, exclude = [] }: { onPick: (p: PlayerRow) 
   const debounced = useDebounced(q);
   const { data } = usePlayers(debounced, "", 8);
   const t = useT();
+  const n = useNames();
   const options = (data ?? []).filter((p) => !exclude.includes(p.player_id));
   return (
     <div className="relative w-full max-w-sm">
@@ -48,7 +49,7 @@ export function PlayerPicker({ onPick, exclude = [] }: { onPick: (p: PlayerRow) 
                 }}
               >
                 <span className="font-medium">{p.player_name}</span>
-                <span className="text-[12px] text-muted">{p.team}</span>
+                <span className="text-[12px] text-muted">{n.team(p.team)}</span>
               </button>
             </li>
           ))}

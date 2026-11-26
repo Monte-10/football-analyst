@@ -12,6 +12,8 @@ function stored(): Theme | null {
 }
 
 export function initTheme() {
+  const fromUrl = new URLSearchParams(location.search).get("theme");
+  if (fromUrl === "light" || fromUrl === "dark") return setTheme(fromUrl, false);
   const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
   setTheme(stored() ?? (prefersDark ? "dark" : "light"), false);
 }

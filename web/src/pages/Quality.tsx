@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuality, useTrace, type AgentRun, type JudgeRun } from "../api";
 import { useLang, useT } from "../i18n";
 import { RatioBar } from "../components/charts";
@@ -22,6 +22,9 @@ function TraceDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <div>
             <div className="text-[12px] text-muted">{t.trace} {id.slice(0, 12)}</div>
             <h2 className="text-[16px] font-semibold">{data?.question ?? "…"}</h2>
+            <Link to={`/ask?trace=${id}`} className="text-[13px] text-accent">
+              {t.openAnswer} →
+            </Link>
           </div>
           <button onClick={onClose} aria-label={t.close}>
             <X className="h-5 w-5 text-ink-2" />

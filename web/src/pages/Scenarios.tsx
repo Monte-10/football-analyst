@@ -5,7 +5,7 @@ import { useBestXi, useFit, type FitCandidate } from "../api";
 import { PlayerPicker } from "../components/PlayerSearch";
 import { BestXiPitch, ReceptionZones, XiTable } from "../components/ScenarioPitch";
 import { Card, ErrorBox, fmt, Loading, PageHeader, Td, Th } from "../components/ui";
-import { useT } from "../i18n";
+import { useNames, useT } from "../i18n";
 
 const FORMATIONS = ["4-3-3", "4-4-2", "3-5-2"];
 const CRITERIA = ["balanced", "goals", "assists", "xg", "npxg_plus_xa_per90", "key_passes_per90"];
@@ -29,6 +29,7 @@ function Select({ label, value, onChange, options }: { label: string; value: str
 }
 
 function CandidateRows({ rows, max, muted = false }: { rows: FitCandidate[]; max: number; muted?: boolean }) {
+  const n = useNames();
   return (
     <>
       {rows.map((r) => (
@@ -38,7 +39,7 @@ function CandidateRows({ rows, max, muted = false }: { rows: FitCandidate[]; max
               {r.player_name}
             </Link>
             <div className="text-[12px] text-muted">
-              {r.team} · {r.position}
+              {n.team(r.team)} · {n.position(r.position)}
             </div>
           </Td>
           <Td right>

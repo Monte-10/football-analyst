@@ -13,7 +13,13 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      # Tests that need data/football.duckdb are skipped here; model evals run locally.
+      # StatsBomb's 2015/16 files never change: download them once (~1 GB) and keep them cached.
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: statsbomb-raw-11-27-v1
+      - run: uv run football-analyst ingest
+      # Model evals need a local model and run on the laptop; their reports are committed.
       - run: uv run pytest -q -rs
 
   web:

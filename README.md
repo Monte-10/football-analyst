@@ -1,27 +1,47 @@
 # football-analyst
 
-An agent that answers football questions in natural language with **real data** and a chart:
-*"which centre-back pair works best at Atlético Madrid?"*, *"who generates the most xG per 90
-minutes?"*.
+An AI agent that answers football questions in natural language with **real data**, and a web
+app a coach or analyst would actually open. English and Spanish. Runs on a laptop with an open
+local model: zero cost, no data leaves the machine.
 
-Football is the excuse. The point is to show how to build an agent you can trust:
+![Tour of the web UI](docs/img/ui-tour.gif)
 
-- **It uses tools**: the model does not answer from memory; it picks analysis tools (rankings,
-  form, pair chemistry, passing networks) or SQL as a plan B.
-- **It has guardrails**: the SQL is written by a model, so it is treated as untrusted input.
-- **It is evaluated**: questions with known answers, plus an LLM judge that is itself evaluated.
-- **It is observable**: every question leaves a trace with steps, latency, tokens and cost.
-- **It is provider-agnostic**: the model is switched through configuration. By default, an open
-  model running locally with Ollama (zero cost).
-- **It has a real UI**: a web app in English and Spanish for a coach or analyst: team and player
-  pages, comparisons, what-if scenarios (best XI, who fits around a player), a chat that shows
-  each agent step live, and an agent-quality dashboard.
+*"Which centre-back pair works best at Atlético Madrid?"* · *"¿Con quién conectaba más Neymar en
+el pase?"* · *"By goals, what would be the ideal XI of the season?"* · *"Which midfielders would
+fit a team built around Messi?"*
 
-Status: **phases 1–4 done**. A 53-question bank with known answers, run 3 times each: the
-local model scores **89%** on the full run, and the fixes it led to took the failing questions to
-21/21. An LLM judge checks what exact checks cannot (labels, contradictions) and is itself
-measured against hand labels: 75%. The web UI is in phase 4. Next: compare models and publish
-(phase 5). See [PLAN.md](PLAN.md) and, with screenshots of each version, [docs/PROGRESS.md](docs/PROGRESS.md).
+Football is the excuse. The point is an agent you can trust, and proof that it is trustworthy:
+
+- **Tools, not memory**: the model picks high-level analysis tools (rankings, form, pair
+  chemistry, passing partners, best XI, style fit) with bounded arguments; SQL is only a plan B.
+- **Guardrails**: model-written SQL is untrusted input (read-only, one `SELECT`, no external
+  access, row and time limits); out-of-scope questions never reach the model; every number in an
+  answer must come from the data.
+- **Measured, not assumed**: 53 questions with known answers, each run 3 times, with the SQL
+  behind every expected answer. An LLM judge for what exact checks miss, itself measured against
+  21 hand-labelled answers before being trusted.
+- **Observable**: every question leaves a trace (steps, tools, latency, tokens, cost), browsable
+  in the UI.
+- **Provider-agnostic**: one OpenAI-compatible client; the model is a line in `models.toml`.
+
+Status: phases 1–4 done (data and metrics, agent and guardrails, evaluation, web UI). Next: the
+model comparison and publishing (phase 5). See [PLAN.md](PLAN.md) and, version by version with
+screenshots, [docs/PROGRESS.md](docs/PROGRESS.md).
+
+## Quick start
+
+Requirements: [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) and Node (for the
+UI).
+
+```bash
+uv sync
+uv run football-analyst ingest                 # downloads ~1.1 GB of StatsBomb data, builds data/football.duckdb
+ollama pull qwen3:8b && ollama create qwen3-8b-16k -f ollama/qwen3-8b-16k.Modelfile
+(cd web && npm ci && npm run build)
+scripts/serve.sh                               # http://localhost:8000; Ctrl-C also stops Ollama
+```
+
+The data screens work without the model; asking the agent needs it.
 
 ## How it works
 
@@ -33,8 +53,9 @@ question ──► out of scope? ──yes──► "I don't have that data" (no
                │  ▲            │ asks for a tool
                │  └── result ──┘
                ▼
-   rank_players · player_form · pair_chemistry · compare_players
-   pass_network · team_table · (plan B: describe_tables / run_sql / make_chart)
+   rank_players · player_stats · player_form · pair_chemistry · pass_partners
+   compare_players · pass_network · team_table · best_xi · fit_with_player
+   (plan B: describe_tables / run_sql / make_chart)
                │  parameterised queries ──► guardrails ──► DuckDB (read-only)
                ▼
    is every number in the answer backed by the data? ──no──► 1 correction; then a warning
@@ -45,13 +66,17 @@ question ──► out of scope? ──yes──► "I don't have that data" (no
 | Piece | File | What it does |
 |---|---|---|
 | Ingestion | `src/football_analyst/ingest/statsbomb.py` | Downloads StatsBomb Open Data (JSON) to `data/raw/` |
-| Data model | `src/football_analyst/sql/statsbomb_model.sql` | Flattens the JSON and computes metrics: season, form, pair chemistry, teams |
+| Data model | `src/football_analyst/sql/statsbomb_model.sql` | Flattens the JSON and computes metrics: season, form, pair chemistry, on-pitch impact, teams |
 | Data access | `src/football_analyst/db.py` | Read-only SQL with 5 layers of protection |
-| Tools | `src/football_analyst/tools.py` | 6 analysis tools + SQL as plan B |
+| Tools | `src/football_analyst/tools.py` | 10 analysis tools + SQL as plan B |
+| What-if | `src/football_analyst/scenarios.py` | Best XI by a stated criterion; who fits around a player |
 | Charts | `src/football_analyst/charts.py` | Bars, form over time, passing network |
 | Guardrails | `src/football_analyst/scope.py`, `grounding.py` | Out of scope; grounded numbers |
 | Model layer | `src/football_analyst/llm.py` + `models.toml` | One client for Ollama, DeepSeek or Claude |
 | Agent | `src/football_analyst/agent.py` | Model → tool → model loop, with traces |
+| Evals | `src/football_analyst/evals.py`, `judge.py`, `evals/` | Question bank, exact checks, LLM judge and its calibration |
+| Web API | `src/football_analyst/web/` | FastAPI: data for each screen, agent steps streamed live |
+| Web UI | `web/` | React + TypeScript + Tailwind, English and Spanish, light and dark |
 
 ### Guardrails
 
@@ -77,28 +102,22 @@ Tests (`uv run pytest`, 153 in ~3 s, no model needed): guardrails, tools, the we
 fake scripted model, and the metrics against reality (scores of all 380 matches, the league table
 with its tiebreak, top scorers).
 
-## Usage
-
-Requirements: [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com).
+## Commands
 
 ```bash
-uv sync
-ollama pull qwen3:8b
-ollama create qwen3-8b-16k -f ollama/qwen3-8b-16k.Modelfile   # 16K context (see the file)
-uv run football-analyst ingest          # downloads ~1.1 GB and builds data/football.duckdb (~85 MB)
 uv run football-analyst ask "Which centre-back pair works best at Atlético Madrid?"
 uv run football-analyst sql "SELECT * FROM player_season ORDER BY goals DESC LIMIT 5"
-uv run pytest
-scripts/run_eval.sh --repeats 3          # model evals: ~2 h locally; Ollama stops when done
-uv run football-analyst report          # summary of every trace
+uv run pytest                                          # no model needed
+scripts/run_eval.sh --repeats 3                        # model evals: ~2 h locally; Ollama stops when done
+scripts/run_eval.sh --repeats 3 --only what_if         # one category or question ids
 scripts/with_ollama.sh uv run football-analyst judge   # calibrate the LLM judge (~7 min)
-(cd web && npm ci && npm run build)      # build the web UI once (needs Node)
-scripts/serve.sh                         # web UI at http://localhost:8000; Ctrl-C stops Ollama too
+uv run football-analyst report                         # summary of every trace
+scripts/ui_screenshots.sh                              # screenshots of the UI (server running)
 ```
 
-The agent answers in the language of the question (English or Spanish).
-
-To compare with a paid model: `export DEEPSEEK_API_KEY=...` and `--profile deepseek`.
+The agent answers in the language of the question. To try another model:
+`--profile llama-8b` (local) or `--profile deepseek` with `DEEPSEEK_API_KEY` set
+(see `models.toml`).
 
 ## What we have learned so far
 
@@ -154,6 +173,16 @@ failure above becomes an evaluation question in phase 3.
   Cristiano (0.871)" passed the exact checks. A local qwen3 judge, measured against 21
   hand-labelled answers, agrees 75% of the time: it catches contradictions and invented facts,
   not mislabelled figures. Without reasoning it agrees only 52%.
+
+### Phase 4: web UI and what-if scenarios
+
+- **Questions without one right answer still need a visible formula.** "The best XI" is an
+  opinion; the UI and the agent always say which criterion built it. Asked with no criterion,
+  the agent picked "goals" every time (defenders chosen for scoring 2–3 goals) until "balanced"
+  became the stated default.
+- **An estimate should say it is one.** "Who would fit around Messi" ranks players by how many
+  passes they send to where Messi receives the ball (Modrić, Kroos, Carvajal), and says it cannot
+  know how they would play together.
 
 More detail and screenshots in [docs/PROGRESS.md](docs/PROGRESS.md).
 

@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCompare, type SeasonStats } from "../api";
-import { useT } from "../i18n";
+import { useNames, useT } from "../i18n";
 import { PlayerPicker } from "../components/PlayerSearch";
 import { Card, ErrorBox, fmt, Loading, PageHeader, Td, Th } from "../components/ui";
 
@@ -28,6 +28,7 @@ export function ComparePage() {
   const { data, error, isLoading } = useCompare(ids);
   const t = useT();
   const c = t.compare;
+  const n = useNames();
 
   return (
     <>
@@ -61,7 +62,7 @@ export function ComparePage() {
                           </button>
                         </span>
                         <div className="font-normal">
-                          {p.team} · {p.position}
+                          {n.team(p.team)} · {n.position(p.position)}
                         </div>
                       </Th>
                     ))}

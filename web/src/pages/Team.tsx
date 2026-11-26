@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { useTeam } from "../api";
-import { useT } from "../i18n";
+import { useNames, useT } from "../i18n";
 import { XgTrend } from "../components/charts";
 import { PassNetwork } from "../components/Pitch";
 import { Badge, Card, ErrorBox, FormPills, fmt, Loading, PageHeader, StatTile, Td, Th } from "../components/ui";
@@ -13,6 +13,7 @@ export function TeamPage() {
   const { data, error, isLoading } = useTeam(name);
   const t = useT();
   const c = t.team;
+  const n = useNames();
   if (isLoading) return <Loading />;
   if (error || !data) return <ErrorBox error={error} />;
   const s = data.season;
@@ -20,7 +21,7 @@ export function TeamPage() {
 
   return (
     <>
-      <PageHeader eyebrow={<Link to="/teams" className="hover:text-accent">{t.nav.teams}</Link>} title={name}>
+      <PageHeader eyebrow={<Link to="/teams" className="hover:text-accent">{t.nav.teams}</Link>} title={n.team(name)}>
         <div className="flex items-center gap-2 text-[13px] text-ink-2">
           {c.last5} <FormPills results={last5} />
         </div>
@@ -148,7 +149,7 @@ export function TeamPage() {
                       {p.player_name}
                     </Link>
                   </Td>
-                  <Td className="text-ink-2">{p.position}</Td>
+                  <Td className="text-ink-2">{n.position(p.position)}</Td>
                   <Td right>{p.matches_played}</Td>
                   <Td right>{fmt.int(p.minutes)}</Td>
                   <Td right>{p.goals}</Td>

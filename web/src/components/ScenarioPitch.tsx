@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { BestXi, Fit } from "../api";
-import { useT } from "../i18n";
+import { useNames, useT } from "../i18n";
 
 const LINE = { fill: "none", stroke: "var(--pitch-line)", strokeWidth: 0.35 } as const;
 
@@ -36,6 +36,7 @@ const fmtValue = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2))
 
 export function BestXiPitch({ xi }: { xi: BestXi }) {
   const t = useT().scenarios;
+  const n = useNames();
   const [hover, setHover] = useState<number | null>(null);
   const h = hover != null ? xi.slots[hover] : null;
   return (
@@ -66,7 +67,7 @@ export function BestXiPitch({ xi }: { xi: BestXi }) {
       <div className="mt-2 min-h-[38px] text-center text-[13px] text-ink-2">
         {h?.player ? (
           <>
-            <span className="font-medium text-ink">{h.player.player_name}</span> · {h.player.team} ·{" "}
+            <span className="font-medium text-ink">{h.player.player_name}</span> · {n.team(h.player.team)} ·{" "}
             {h.metric.startsWith("team xG against") ? t.defensiveShort : t.criteria[xi.criterion]}: {fmtValue(h.player.value)}
             {h.alternatives.length > 0 && (
               <div>
@@ -82,6 +83,7 @@ export function BestXiPitch({ xi }: { xi: BestXi }) {
 
 export function XiTable({ xi }: { xi: BestXi }) {
   const t = useT().scenarios;
+  const n = useNames();
   return (
     <table className="w-full text-[13px]">
       <thead>
@@ -102,7 +104,7 @@ export function XiTable({ xi }: { xi: BestXi }) {
                   <Link to={`/players/${s.player.player_id}`} className="font-medium hover:text-accent">
                     {s.player.player_name}
                   </Link>{" "}
-                  <span className="text-muted">{s.player.team}</span>
+                  <span className="text-muted">{n.team(s.player.team)}</span>
                 </>
               )}
             </td>
