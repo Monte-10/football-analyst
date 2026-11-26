@@ -77,7 +77,17 @@ export function PassNetwork({ nodes, links }: { nodes: NetworkNode[]; links: { a
             >
               <circle cx={n.x} cy={n.y} r={r + 2.5} fill="transparent" />
               <circle cx={n.x} cy={n.y} r={r} fill="var(--series-1)" stroke="var(--surface)" strokeWidth={0.5} />
-              <text x={n.x} y={n.y + r + 2.6} textAnchor="middle" fontSize={2.3} fill="var(--ink)" fontWeight={500}>
+              <text
+                x={n.x}
+                y={n.y + r + 2.6}
+                textAnchor="middle"
+                fontSize={2.3}
+                fill="var(--ink)"
+                fontWeight={500}
+                stroke="var(--pitch)"
+                strokeWidth={0.7}
+                paintOrder="stroke"
+              >
                 {surname(n.name)}
               </text>
             </g>
@@ -99,6 +109,21 @@ export function PassNetwork({ nodes, links }: { nodes: NetworkNode[]; links: { a
           t.networkLegend
         )}
       </div>
+      <h3 className="mt-5 mb-2 text-[12px] font-medium uppercase tracking-wide text-muted">{t.strongest}</h3>
+      <ol className="grid gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-2">
+        {[...visible]
+          .sort((x, y) => y.passes - x.passes)
+          .slice(0, 6)
+          .map((l, i) => (
+            <li key={`${l.a}-${l.b}`} className="flex items-baseline gap-2">
+              <span className="tabular w-4 text-muted">{i + 1}</span>
+              <span className="truncate">
+                {surname(l.a)} ↔ {surname(l.b)}
+              </span>
+              <span className="tabular ml-auto font-medium">{l.passes}</span>
+            </li>
+          ))}
+      </ol>
     </div>
   );
 }

@@ -104,7 +104,7 @@ function AnswerCard({ turn }: { turn: Turn }) {
                 </div>
               ))}
               {a.charts.map((c) => (
-                <img key={c} src={c} alt={t.chartAlt} className="mt-4 w-full max-w-2xl rounded-lg border border-line bg-white" />
+                <img key={c} src={c} alt={t.chartAlt} className="mt-4 w-full max-w-2xl rounded-lg border border-line" />
               ))}
               {a.queries.length > 0 && (
                 <details className="mt-4 text-[13px]">

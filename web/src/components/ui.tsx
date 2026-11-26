@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLang, useT } from "../i18n";
 
@@ -85,9 +85,20 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
 
 export function Loading() {
   const label = useT().common.loading;
+  const block = "animate-pulse rounded-xl bg-surface-2";
   return (
-    <div className="flex items-center gap-2 p-8 text-ink-2">
-      <Loader2 className="h-4 w-4 animate-spin" /> {label}…
+    <div aria-busy="true" aria-label={label}>
+      <div className={`${block} mb-2 h-4 w-40`} />
+      <div className={`${block} mb-6 h-8 w-72`} />
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={`${block} h-20`} />
+        ))}
+      </div>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <div className={`${block} h-72`} />
+        <div className={`${block} h-72`} />
+      </div>
     </div>
   );
 }
@@ -106,6 +117,10 @@ export function ErrorBox({ error }: { error: unknown }) {
 }
 
 export function PageHeader({ eyebrow, title, children }: { eyebrow?: ReactNode; title: ReactNode; children?: ReactNode }) {
+  const app = useT().appName;
+  useEffect(() => {
+    document.title = typeof title === "string" ? `${title} · ${app}` : app;
+  }, [title, app]);
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>

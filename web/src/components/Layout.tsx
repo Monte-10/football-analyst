@@ -24,7 +24,7 @@ function ModelStatus() {
   return (
     <div className="flex items-center gap-2 text-[12px] text-ink-2" title={on ? `${t.model.ready}: ${data.model}` : t.model.offlineHint}>
       <span className={`h-2 w-2 rounded-full ${on ? "bg-[var(--good)]" : "bg-[var(--muted)]"}`} />
-      <span>{on ? data.model : t.model.offline}</span>
+      <span className="hidden sm:inline">{on ? data.model : t.model.offline}</span>
     </div>
   );
 }
@@ -55,7 +55,7 @@ function LangToggle() {
       className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] text-ink-2 hover:bg-surface-2"
       aria-label={t.lang.label}
     >
-      <Languages className="h-4 w-4" /> {t.lang.switchTo}
+      <Languages className="h-4 w-4" /> <span className="hidden sm:inline">{t.lang.switchTo}</span>
     </button>
   );
 }
@@ -94,7 +94,7 @@ export function Layout() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-line bg-[color-mix(in_oklab,var(--page)_85%,transparent)] px-4 py-2.5 backdrop-blur md:px-8">
-          <nav className="flex gap-3 overflow-x-auto text-[13px] md:hidden">
+          <nav className="flex min-w-0 gap-3 overflow-x-auto text-[13px] md:hidden">
             {NAV.map(({ to, key, ...rest }) => (
               <NavLink key={to} to={to} end={"end" in rest} className={({ isActive }) => `whitespace-nowrap ${isActive ? "font-medium text-accent" : "text-ink-2"}`}>
                 {t.nav[key]}

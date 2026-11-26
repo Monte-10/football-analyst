@@ -118,3 +118,9 @@ def test_fit_with_player_keeps_teammates_apart(ctx):
     r = call_tool(ctx, "fit_with_player", {"player": "Messi", "top": 3})
     assert all(c["team"] != "Barcelona" for c in r["candidates_from_other_teams"])
     assert r["current_teammates_for_reference"][0]["player_name"] == "Dani Alves"
+
+
+def test_each_answer_keeps_its_own_chart(ctx):
+    first = call_tool(ctx, "rank_players", {"metric": "goals", "top": 3})["chart"]
+    second = call_tool(ctx, "rank_players", {"metric": "goals", "top": 3})["chart"]
+    assert first != second and Path(first).exists() and Path(second).exists()

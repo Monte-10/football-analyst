@@ -3,24 +3,42 @@
 from __future__ import annotations
 
 import re
+import uuid
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")  # headless
+import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 
 SOURCE = "Data: StatsBomb Open Data · La Liga 2015/16"
-BLUE, GREY, GREEN = "#3b6ea8", "#9aa5b1", "#2f9e6e"
+BLUE, ORANGE, GREY = "#2a78d6", "#eb6834", "#898781"
+
+# Transparent, mid-grey ink: the same PNG reads on the UI's light and dark themes.
+plt.rcParams.update(
+    {
+        "text.color": GREY,
+        "axes.labelcolor": GREY,
+        "axes.edgecolor": "#c3c2b780",
+        "axes.titlecolor": GREY,
+        "axes.titleweight": "bold",
+        "xtick.color": GREY,
+        "ytick.color": GREY,
+        "font.size": 9,
+        "legend.frameon": False,
+    }
+)
 
 
 def _save(fig, out_dir: Path, title: str) -> str:
-    fig.text(0.99, 0.01, SOURCE, ha="right", fontsize=7, color="gray")
+    fig.text(0.99, 0.01, SOURCE, ha="right", fontsize=7, color=GREY)
     fig.tight_layout()
     out_dir.mkdir(parents=True, exist_ok=True)
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60] or "chart"
-    path = out_dir / f"{slug}.png"
-    fig.savefig(path, dpi=120)
+    # Unique per call: a trace must keep pointing at the chart of its own answer.
+    path = out_dir / f"{slug}-{uuid.uuid4().hex[:8]}.png"
+    fig.savefig(path, dpi=120, transparent=True)
     plt.close(fig)
     return str(path)
 
@@ -29,13 +47,15 @@ def bar_chart(
     labels: list[str], values: list[float], title: str, xlabel: str, out_dir: Path
 ) -> str:
     labels, values = labels[:20], values[:20]
-    fig, ax = plt.subplots(figsize=(8, max(3, 0.45 * len(labels))))
-    ax.barh(labels[::-1], values[::-1], color=BLUE)
+    fig, ax = plt.subplots(figsize=(8, 1.3 + 0.38 * len(labels)))
+    ax.barh(labels[::-1], values[::-1], color=BLUE, height=0.6)
     for i, v in enumerate(values[::-1]):
         ax.text(v, i, f" {v:g}", va="center", fontsize=8)
     ax.set_title(title)
     ax.set_xlabel(xlabel)
     ax.spines[["top", "right"]].set_visible(False)
+    ax.xaxis.grid(True, color="#c3c2b740", lw=0.6)
+    ax.set_axisbelow(True)
     return _save(fig, out_dir, title)
 
 
@@ -47,26 +67,33 @@ def form_chart(
     title: str,
     out_dir: Path,
 ) -> str:
-    """X axis is the match date: some matchweeks were postponed."""
+    """X axis is the match date: some matchweeks were postponed. One axis: goals are markers."""
     fig, ax = plt.subplots(figsize=(9, 4))
-    ax.bar(dates, goals, width=3, color=GREEN, alpha=0.35, label="goals in the match")
-    ax2 = ax.twinx()
-    ax2.plot(dates, form, color=BLUE, marker="o", ms=3, label="form (last 5)")
-    ax2.axhline(season_avg, color=GREY, ls="--", lw=1, label="season average")
-    ax.set_xlabel("match date")
+    ax.plot(dates, form, color=BLUE, lw=2, label="form: non-penalty xG + xA per 90, last 5")
+    scored = [(d, f, g) for d, f, g in zip(dates, form, goals, strict=True) if g]
+    if scored:
+        ax.scatter(
+            [d for d, _, _ in scored],
+            [f for _, f, _ in scored],
+            s=[30 + 30 * g for _, _, g in scored],
+            color=ORANGE,
+            edgecolor="white",
+            linewidth=0.8,
+            zorder=3,
+            label="match with goals (size = goals)",
+        )
+    ax.axhline(season_avg, color=GREY, lw=1, label=f"season average {season_avg:.2f}")
+    ax.set_ylim(bottom=0)
+    ax.set_ylabel("non-penalty xG + xA per 90")
+    ax.spines[["top", "right"]].set_visible(False)
     fig.autofmt_xdate()
-    ax.set_ylabel("goals")
-    ax2.set_ylabel("non-penalty xG + xA per 90")
     ax.set_title(title)
-    lines = ax.get_legend_handles_labels()[0] + ax2.get_legend_handles_labels()[0]
-    names = ax.get_legend_handles_labels()[1] + ax2.get_legend_handles_labels()[1]
-    ax.legend(lines, names, loc="upper left", fontsize=8)
+    ax.legend(loc="upper left", fontsize=8)
     return _save(fig, out_dir, title)
 
 
 def _pitch(ax) -> None:
-    ax.set_facecolor("#f4f7f2")
-    lc = "#b9c4b4"
+    lc = "#9aa596"
     ax.plot([0, 120, 120, 0, 0], [0, 0, 80, 80, 0], color=lc)
     ax.plot([60, 60], [0, 80], color=lc)
     ax.add_patch(plt.Circle((60, 40), 10, fill=False, color=lc))
@@ -100,12 +127,15 @@ def pass_network(nodes: list[dict], edges: list[dict], title: str, out_dir: Path
             n["x"],
             n["y"],
             s=150 + 900 * n["passes"] / most,
-            color="white",
-            edgecolor=BLUE,
+            color=BLUE,
+            edgecolor="white",
             linewidth=2,
             zorder=2,
         )
-        ax.text(n["x"], n["y"] + 5.5, n["name"].split()[-1], ha="center", fontsize=8, zorder=3)
+        label = ax.text(
+            n["x"], n["y"] + 5.5, n["name"].split()[-1], ha="center", fontsize=8, zorder=3
+        )
+        label.set_path_effects([pe.withStroke(linewidth=2.5, foreground="#ffffff99")])
     ax.set_title(
         title + "\n(average position of their passes; line width = passes between them)",
         fontsize=11,

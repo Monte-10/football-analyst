@@ -46,6 +46,13 @@ const en = {
     tableHint: "Official tiebreak: head-to-head between teams level on points",
     leadersXg: "xG (expected goals)",
     leadersNpxgxa: "Non-penalty xG + xA per 90 (min. 900')",
+    mapTitle: "Team map",
+    mapHint: "Chances created and conceded per match (xG). Right: creates more. Up: concedes less. Blue: top 4. Click a team.",
+    mapX: "xG created per match",
+    mapY: "xG conceded per match",
+    mapTopLeft: "Solid, but creates little",
+    mapTopRight: "Dominant",
+    perMatch: "per match",
   },
   table: {
     played: "P",
@@ -98,6 +105,7 @@ const en = {
     networkLegend:
       "Dot = average position of a player's passes, size = passes made. Line = passes between two players, both ways. Hover a player.",
     bothWays: "completed passes (both ways)",
+    strongest: "Strongest connections, passes both ways",
     goal: "Goal",
     noGoal: "No goal",
     sizeXg: "size = xG",
@@ -342,6 +350,13 @@ const es: Dict = {
     tableHint: "Desempate oficial: enfrentamientos directos entre equipos empatados a puntos",
     leadersXg: "xG (goles esperados)",
     leadersNpxgxa: "xG sin penaltis + xA por 90 (mín. 900')",
+    mapTitle: "Mapa de equipos",
+    mapHint: "Ocasiones creadas y concedidas por partido (xG). A la derecha: crea más. Arriba: concede menos. En azul, los 4 primeros. Pulsa un equipo.",
+    mapX: "xG creado por partido",
+    mapY: "xG concedido por partido",
+    mapTopLeft: "Sólido, pero crea poco",
+    mapTopRight: "Dominante",
+    perMatch: "por partido",
   },
   table: {
     played: "PJ",
@@ -394,6 +409,7 @@ const es: Dict = {
     networkLegend:
       "Punto = posición media de los pases del jugador, tamaño = pases dados. Línea = pases entre dos jugadores, en los dos sentidos. Pasa el ratón por un jugador.",
     bothWays: "pases completados (en los dos sentidos)",
+    strongest: "Conexiones más fuertes, pases en los dos sentidos",
     goal: "Gol",
     noGoal: "Sin gol",
     sizeXg: "tamaño = xG",

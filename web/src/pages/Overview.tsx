@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useOverview, type Leader } from "../api";
 import { useNames, useT } from "../i18n";
 import { LeagueTable } from "../components/LeagueTable";
+import { TeamMap } from "../components/TeamMap";
 import { Card, ErrorBox, fmt, Loading, PageHeader, StatTile } from "../components/ui";
 
 function Leaders({ title, rows, digits = 0 }: { title: string; rows: Leader[]; digits?: number }) {
@@ -43,6 +44,10 @@ export function OverviewPage() {
         <StatTile label={t.common.goals} value={fmt.int(data.totals.goals)} hint={t.overview.goalsHint((data.totals.goals / data.totals.matches).toFixed(2))} />
         <StatTile label={t.overview.events} value={`${(data.totals.events / 1e6).toFixed(2)}M`} hint={t.overview.eventsHint} />
       </div>
+
+      <Card className="mb-6" title={t.overview.mapTitle} subtitle={t.overview.mapHint}>
+        <TeamMap rows={data.table} />
+      </Card>
 
       <section className="card mb-6 flex flex-col gap-3 p-5">
         <div>
