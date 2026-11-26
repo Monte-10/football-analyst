@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 
 import duckdb
@@ -29,6 +30,10 @@ class QueryResult:
             "row_count": len(self.rows),
             "truncated": self.truncated,
         }
+
+
+def _plain(v):
+    return float(v) if isinstance(v, Decimal) else v  # DECIMAL columns: JSON-friendly numbers
 
 
 class ReadOnlyDB:
@@ -74,7 +79,7 @@ class ReadOnlyDB:
             timer.start()
             try:
                 cur = self.con.execute(wrapped, params or [])
-                rows = cur.fetchall()
+                rows = [tuple(_plain(v) for v in r) for r in cur.fetchall()]
                 columns = [d[0] for d in cur.description]
             except duckdb.InterruptException as exc:
                 raise QueryRejected(

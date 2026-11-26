@@ -125,12 +125,17 @@ export function QualityPage() {
   const [params, setParams] = useSearchParams();
   const trace = params.get("trace");
   const [judgeIndex, setJudgeIndex] = useState<number | null>(null);
+  const [runIndex, setRunIndex] = useState<number | null>(null);
   const t = useT().quality;
   const { lang } = useLang();
   if (isLoading) return <Loading />;
   if (error || !data) return <ErrorBox error={error} />;
 
-  const full = [...data.agent_runs].reverse().find((r) => r.answers >= 100) ?? data.agent_runs.at(-1);
+  const runs = data.agent_runs;
+  const fullRuns = [...runs].reverse().filter((r) => r.answers >= 100);
+  // The default model's latest full run, unless a row of the runs table was picked.
+  const main = fullRuns.find((r) => runLabel(r.name) === "local") ?? fullRuns[0] ?? runs.at(-1);
+  const full = runIndex != null ? runs[runIndex] : main;
   const judges = data.judge_runs;
   const bestJudge = judges.reduce<JudgeRun | undefined>((b, j) => (!b || j.agreement / j.judged > b.agreement / b.judged ? j : b), undefined);
   const shownJudge = judges[judgeIndex ?? judges.indexOf(bestJudge!)];
@@ -142,8 +147,8 @@ export function QualityPage() {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile
           label={t.evalSuccess}
-          value={full ? `${Math.round((100 * full.passed) / full.answers)}%` : "–"}
-          hint={full ? t.evalHint(full.passed, full.answers, full.repeats) : t.noRuns}
+          value={main ? `${Math.round((100 * main.passed) / main.answers)}%` : "–"}
+          hint={main ? t.evalHint(main.passed, main.answers, main.repeats) : t.noRuns}
         />
         <StatTile
           label={t.bestJudge}
@@ -160,7 +165,7 @@ export function QualityPage() {
             <div className="space-y-2.5">
               {Object.entries(full.by_category).map(([c, r]) => (
                 <div key={c} className="grid grid-cols-[100px_1fr] items-center gap-3 text-[13px]">
-                  <span className="text-ink-2">{c.replace("_", " ")}</span>
+                  <span className="text-ink-2">{c.replaceAll("_", " ")}</span>
                   <RatioBar passed={r.passed} total={r.total} />
                 </div>
               ))}
@@ -200,8 +205,12 @@ export function QualityPage() {
               </tr>
             </thead>
             <tbody>
-              {[...data.agent_runs].reverse().map((r) => (
-                <tr key={r.name}>
+              {[...runs].reverse().map((r) => (
+                <tr
+                  key={r.name}
+                  onClick={() => setRunIndex(runs.indexOf(r))}
+                  className={`cursor-pointer hover:bg-surface-2 ${r === full ? "bg-accent-soft" : ""}`}
+                >
                   <Td className="font-medium">{runLabel(r.name)}</Td>
                   <Td className="text-ink-2">{runDate(r.name)}</Td>
                   <Td right>{r.answers}</Td>

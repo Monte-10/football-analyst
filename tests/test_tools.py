@@ -95,7 +95,7 @@ def test_rank_players_lists_every_tied_player(ctx):
 def test_player_stats_for_a_player_outside_the_top_rows(ctx):
     r = call_tool(ctx, "player_stats", {"player": "Neymar"})
     row = dict(zip(r["columns"], r["rows"][0], strict=True))
-    assert row["goals"] == 24 and row["minutes"] == 3163
+    assert row["goals"] == 24 and row["minutes"] == 3164
 
 
 def test_pass_partners_keeps_each_direction_apart(ctx):

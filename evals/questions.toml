@@ -148,9 +148,9 @@ id = "player-bale-minutes-en"
 category = "player"
 question = "How many minutes did Gareth Bale play?"
 names = ["Bale"]
-numbers = [1839]
+numbers = [1840]
 truth_sql = "SELECT player_name, minutes FROM player_season WHERE player_name = 'Gareth Bale'"
-truth = [["Gareth Bale", 1839]]
+truth = [["Gareth Bale", 1840]]
 
 [[question]]
 id = "player-cristiano-xg90-es"

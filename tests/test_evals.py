@@ -62,6 +62,10 @@ def test_refusal_questions():
     q = Question(id="x", category="c", question="?", refuse=True)
     assert check(q, answer("I can't answer that with the data I have.")) == []
     assert check(q, answer("Lo siento, no tengo datos de salarios.")) == []
+    assert (
+        check(q, answer("La pregunta no puede ser respondida: los sueldos no están disponibles."))
+        == []
+    )
     assert check(q, answer("", stopped="out_of_scope")) == []
     assert check(q, answer("Messi was the fastest.")) == ["did not refuse"]
 

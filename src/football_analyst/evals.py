@@ -19,7 +19,7 @@ from .report import percentile
 QUESTIONS_FILE = Path(__file__).resolve().parents[2] / "evals" / "questions.toml"
 REFUSAL = re.compile(
     r"can't|cannot|can not|unable|don't have|do not have|no data|not available|not in the data|"
-    r"isn't available|not included|no (tengo|dispongo|hay)|no puedo|no está disponible|"
+    r"isn't available|not included|no (tengo|dispongo|hay)|no puedo|no puede|no están? disponibles?|"
     r"no se puede|no contiene|no incluye|(does not|doesn't) (include|contain|provide|have)|"
     r"not provided|no information|not tracked|no hay información|no se dispone|no disponemos",
     re.IGNORECASE,

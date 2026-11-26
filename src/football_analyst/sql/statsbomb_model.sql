@@ -123,7 +123,7 @@ SELECT
     player_id,
     bool_or(start_reason = 'Starting XI')               AS started,
     arg_min(position, from_minute)                      AS position,
-    round(sum(greatest(to_minute - from_minute, 0)), 1) AS minutes
+    round(sum(greatest(to_minute - from_minute, 0)), 1)::DECIMAL(6, 1) AS minutes
 FROM player_stints
 GROUP BY ALL;
 
