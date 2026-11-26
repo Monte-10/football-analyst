@@ -6,9 +6,9 @@ local model: zero cost, no data leaves the machine.
 
 ![Tour of the web UI](docs/img/ui-tour.gif)
 
-*"Which centre-back pair works best at Atlético Madrid?"* · *"¿Con quién conectaba más Neymar en
-el pase?"* · *"By goals, what would be the ideal XI of the season?"* · *"Which midfielders would
-fit a team built around Messi?"*
+*"Which centre-back pair works best at Atlético Madrid?"* · *"Who did Neymar connect with most in
+passing?"* · *"By goals, what would be the ideal XI of the season?"* · *"Which midfielders would
+fit a team built around Messi?"* It answers in the language of the question, English or Spanish.
 
 Football is the excuse. The point is an agent you can trust, and proof that it is trustworthy:
 
