@@ -200,7 +200,7 @@ Pending:
       steps, the SQL, a guardrail, what-ifs, the model comparison and a trace. Reproducible with
       `scripts/record_demo.sh` (Playwright drives the app; `scripts/demo/edit.py` fast-forwards
       the model's waits).
-- [ ] Make the GitHub repository public. Before that: check the commit email and that nothing
+- [x] Make the GitHub repository public. Before that: check the commit email and that nothing
       from `data/`, `traces/` or any key is pushed.
 
 ## Phase 6 (possible): coach mode
