@@ -6,6 +6,10 @@ local model: zero cost, no data leaves the machine.
 
 ![Tour of the web UI](docs/img/ui-tour.gif)
 
+**▶ [Watch the 2:42 demo](docs/demo.mp4)**: questions typed live, the agent's steps, the guardrail, the
+what-ifs, the model comparison and a trace. Recorded with the local model; the waits are
+fast-forwarded, with the real time on screen.
+
 *"Which centre-back pair works best at Atlético Madrid?"* · *"Who did Neymar connect with most in
 passing?"* · *"By goals, what would be the ideal XI of the season?"* · *"Which midfielders would
 fit a team built around Messi?"* It answers in the language of the question, English or Spanish.
@@ -130,6 +134,7 @@ scripts/run_eval.sh --repeats 3 --only what_if         # one category or questio
 scripts/with_ollama.sh uv run football-analyst judge   # calibrate the LLM judge (~7 min)
 uv run football-analyst report                         # summary of every trace
 scripts/ui_screenshots.sh                              # screenshots of the UI (server running)
+scripts/record_demo.sh                                 # records docs/demo.mp4 with the live model (~6 min)
 ```
 
 The agent answers in the language of the question. To try another model:

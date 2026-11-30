@@ -177,8 +177,8 @@ Done:
       without the model.
 
 Pending:
-- [ ] Screenshots and a short screen recording for the README.
-- [ ] Translate positions and team names in the Spanish UI (they come from the data in English).
+- [x] Screenshots and a short screen recording for the README.
+- [x] Translate positions and team names in the Spanish UI (they come from the data in English).
 
 ## Phase 5: compare models and publish
 
@@ -194,8 +194,12 @@ Pending:
       this range is not what the judge lacks; agreement alone also hides wrong reasons.
 - [ ] A hosted judge (free tier or a few dollars of credit): calibrate it on
       `evals/judge_cases.toml`; if it beats the local one clearly, grade the full run with it.
-- [ ] CI with a small database built from a few matches, so the data tests also run there.
-- [ ] Recorded demo (2–3 min): a question, the SQL, the chart, the trace and the evals table.
+- [x] Data tests in CI: it builds the full database from the StatsBomb files, cached between runs
+      (~1 GB, they never change), instead of a smaller sample.
+- [x] Recorded demo (`docs/demo.mp4`, 2:42): questions typed live in English and Spanish, the
+      steps, the SQL, a guardrail, what-ifs, the model comparison and a trace. Reproducible with
+      `scripts/record_demo.sh` (Playwright drives the app; `scripts/demo/edit.py` fast-forwards
+      the model's waits).
 - [ ] Make the GitHub repository public. Before that: check the commit email and that nothing
       from `data/`, `traces/` or any key is pushed.
 
