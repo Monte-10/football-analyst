@@ -2,6 +2,7 @@
 name = "football-analyst"
 version = "0.1.0"
 description = "An agent that answers football questions with StatsBomb open data: read-only SQL tools, guardrails, evaluations and traces."
+license = "MIT"
 readme = "README.md"
 authors = [{ name = "Monte-10" }]
 requires-python = ">=3.13"

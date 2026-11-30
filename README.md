@@ -228,3 +228,8 @@ More detail and screenshots in [docs/PROGRESS.md](docs/PROGRESS.md).
 [StatsBomb Open Data](https://github.com/statsbomb/open-data): the complete La Liga 2015/16
 season (380 matches, 1.3 million events). The data is not included in the repository; it is
 downloaded with `ingest`. Data courtesy of StatsBomb.
+
+## License
+
+The code is under the [MIT license](LICENSE). The StatsBomb data keeps its own
+[terms](https://github.com/statsbomb/open-data/blob/master/LICENSE.pdf).
