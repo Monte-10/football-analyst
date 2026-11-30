@@ -196,7 +196,7 @@ Pending:
       `evals/judge_cases.toml`; if it beats the local one clearly, grade the full run with it.
 - [x] Data tests in CI: it builds the full database from the StatsBomb files, cached between runs
       (~1 GB, they never change), instead of a smaller sample.
-- [x] Recorded demo (`docs/demo.mp4`, 2:42): questions typed live in English and Spanish, the
+- [x] Recorded demo (`docs/demo.mp4`, 2:41): questions typed live in English and Spanish, the
       steps, the SQL, a guardrail, what-ifs, the model comparison and a trace. Reproducible with
       `scripts/record_demo.sh` (Playwright drives the app; `scripts/demo/edit.py` fast-forwards
       the model's waits).

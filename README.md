@@ -6,7 +6,7 @@ local model: zero cost, no data leaves the machine.
 
 ![Tour of the web UI](docs/img/ui-tour.gif)
 
-**▶ [Watch the 2:42 demo](docs/demo.mp4)**: questions typed live, the agent's steps, the guardrail, the
+**▶ [Watch the 2:41 demo](docs/demo.mp4)**: questions typed live, the agent's steps, the guardrail, the
 what-ifs, the model comparison and a trace. Recorded with the local model; the waits are
 fast-forwarded, with the real time on screen.
 

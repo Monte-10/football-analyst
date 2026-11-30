@@ -12,7 +12,7 @@ marks = json.loads((src / "marks.json").read_text())
 frames = sorted((src / "frames").glob("*.jpg"))
 ts = [float(f.stem.split("_")[1]) for f in frames]
 
-start = next(m["t"] for m in marks if m["kind"] == "start") - 1.2  # the intro card fading in
+start = next(m["t"] for m in marks if m["kind"] == "start")  # intro card already opaque
 end = next(m["t"] for m in marks if m["kind"] == "end")
 spans = []  # (from, to, speed)
 for a, b in itertools.pairwise(marks):
